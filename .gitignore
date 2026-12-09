@@ -35,3 +35,9 @@ __pycache__/
 Tools/dotnet-tests/bin/
 Tools/dotnet-tests/obj/
 .pytest_cache/
+
+# Local Android CLI build byproducts
+.utmp/
+mono_crash.*.json
+*.slnx
+unity_android_build.log
