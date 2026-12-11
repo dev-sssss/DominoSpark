@@ -41,3 +41,8 @@ Tools/dotnet-tests/obj/
 mono_crash.*.json
 *.slnx
 unity_android_build.log
+
+# Claude automation run logs
+_design_spec/automation/logs/
+_design_spec/automation/.spent_usd*
+.DS_Store

@@ -1,0 +1,235 @@
+{
+  "game": "Domino Sparks",
+  "grid_tiers": [
+    {
+      "tier": "Onboarding",
+      "levels": "1-30",
+      "grid_size": [
+        6,
+        10
+      ],
+      "joins_per_level": [
+        2,
+        4
+      ]
+    },
+    {
+      "tier": "Intermediate",
+      "levels": "31-55",
+      "grid_size": [
+        7,
+        12
+      ],
+      "joins_per_level": [
+        5,
+        6
+      ]
+    },
+    {
+      "tier": "Advanced",
+      "levels": "56-80",
+      "grid_size": [
+        9,
+        14
+      ],
+      "joins_per_level": [
+        7,
+        8
+      ]
+    },
+    {
+      "tier": "Expert_Master",
+      "levels": "81-100+",
+      "grid_size": [
+        11,
+        16
+      ],
+      "joins_per_level": [
+        8,
+        10
+      ]
+    }
+  ],
+  "showcase_levels": [
+    {
+      "level": 31,
+      "title": "THE ELBOW TURN",
+      "difficulty": "EASY",
+      "grid_size": [
+        7,
+        12
+      ],
+      "total_joins": 5,
+      "joins": {
+        "CornerJoin": 2,
+        "SplitterJoin": 1,
+        "BombJoin": 1,
+        "CapacitorJoin": 1
+      },
+      "focus": "Introduce 90-degree Corner routing around obstacles"
+    },
+    {
+      "level": 35,
+      "title": "TRIPLE BRANCH SPLIT",
+      "difficulty": "EASY-MED",
+      "grid_size": [
+        7,
+        12
+      ],
+      "total_joins": 6,
+      "joins": {
+        "SplitterJoin": 2,
+        "CornerJoin": 2,
+        "BombJoin": 1,
+        "SpringRampJoin": 1
+      },
+      "focus": "Multi-branch routing and chasm jump"
+    },
+    {
+      "level": 42,
+      "title": "CATAPULT CHASM",
+      "difficulty": "MEDIUM",
+      "grid_size": [
+        7,
+        12
+      ],
+      "total_joins": 6,
+      "joins": {
+        "SpringRampJoin": 2,
+        "CornerJoin": 2,
+        "SplitterJoin": 1,
+        "CapacitorJoin": 1
+      },
+      "focus": "Elevation and parabolic 2-3 tile leap trajectory"
+    },
+    {
+      "level": 48,
+      "title": "OVERPASS CROSSROADS",
+      "difficulty": "MEDIUM",
+      "grid_size": [
+        9,
+        14
+      ],
+      "total_joins": 7,
+      "joins": {
+        "OverpassJoin": 1,
+        "SplitterJoin": 2,
+        "CornerJoin": 2,
+        "BombJoin": 1,
+        "SpringRampJoin": 1
+      },
+      "focus": "Non-colliding perpendicular paths crossing a shared cell"
+    },
+    {
+      "level": 55,
+      "title": "SYNCHRONIZED FUSE",
+      "difficulty": "MEDIUM-HARD",
+      "grid_size": [
+        9,
+        14
+      ],
+      "total_joins": 7,
+      "joins": {
+        "CapacitorJoin": 2,
+        "SplitterJoin": 2,
+        "CornerJoin": 2,
+        "BombJoin": 1
+      },
+      "focus": "1.2s Capacitor delay sync to trigger dual-lock gates simultaneously"
+    },
+    {
+      "level": 64,
+      "title": "WARP PORTAL LEAP",
+      "difficulty": "HARD",
+      "grid_size": [
+        9,
+        14
+      ],
+      "total_joins": 8,
+      "joins": {
+        "WarpPortalJoin": 4,
+        "SplitterJoin": 1,
+        "CornerJoin": 2,
+        "BombJoin": 1
+      },
+      "focus": "Inter-island teleportation across disconnected grid platforms (2 linked pairs)"
+    },
+    {
+      "level": 72,
+      "title": "COLOR SPECTRUM GATE",
+      "difficulty": "HARD",
+      "grid_size": [
+        9,
+        14
+      ],
+      "total_joins": 8,
+      "joins": {
+        "ColorPrismJoin": 2,
+        "SplitterJoin": 2,
+        "CornerJoin": 2,
+        "OverpassJoin": 1,
+        "BombJoin": 1
+      },
+      "focus": "Spark color polarity conversion for color-locked gates and diamond goals"
+    },
+    {
+      "level": 81,
+      "title": "OVERDRIVE BARRIER",
+      "difficulty": "VERY HARD",
+      "grid_size": [
+        11,
+        16
+      ],
+      "total_joins": 9,
+      "joins": {
+        "OverdriveRailJoin": 2,
+        "SplitterJoin": 2,
+        "CornerJoin": 2,
+        "BombJoin": 1,
+        "SpringRampJoin": 1,
+        "OverpassJoin": 1
+      },
+      "focus": "2x speed and kinetic momentum boost to smash cracked stone barricades"
+    },
+    {
+      "level": 90,
+      "title": "TURNTABLE LOOP-BACK",
+      "difficulty": "EXPERT",
+      "grid_size": [
+        11,
+        16
+      ],
+      "total_joins": 9,
+      "joins": {
+        "TurntableJoin": 2,
+        "SplitterJoin": 2,
+        "CornerJoin": 2,
+        "CapacitorJoin": 1,
+        "BombJoin": 1,
+        "OverpassJoin": 1
+      },
+      "focus": "Dual-phase rotating tile crossed twice in perpendicular directions"
+    },
+    {
+      "level": 102,
+      "title": "GRAND CASCADE MATRIX",
+      "difficulty": "MASTER",
+      "grid_size": [
+        11,
+        16
+      ],
+      "total_joins": 10,
+      "joins": {
+        "TriForkSplitterJoin": 1,
+        "WarpPortalJoin": 2,
+        "OverpassJoin": 1,
+        "OverdriveRailJoin": 1,
+        "ColorPrismJoin": 1,
+        "CornerJoin": 2,
+        "CapacitorJoin": 1,
+        "BombJoin": 1
+      },
+      "focus": "Ultimate multi-mechanic gauntlet combining routing, portals, polarity, and overdrive"
+    }
+  ]
+}
