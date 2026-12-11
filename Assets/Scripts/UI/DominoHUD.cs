@@ -21,9 +21,12 @@ namespace DominoSpark.UI
         public const float BottomBarHeight = 300f;
         private const int LevelsPerPage = 20;
 
+        public event Action SpeedUpPressed;
         public event Action IgnitePressed, ResetPressed, PlaceBridgePressed, NextPressed, RetryPressed, FeverPressed,
             ShopOpened, SettingsOpened, LevelsOpened, ResetProgressConfirmed, PanelClosed;
         public event Action<int> LevelChosen;
+        public event Action<ThemeDefinition> ThemeChosen;
+        public event Action ThemesOpened;
         public event Action<DominoSet> SetChosen;
         public event Action<BoardEnvironment> EnvironmentChosen;
         public event Action<bool> SoundToggled, HapticsToggled;
@@ -33,6 +36,8 @@ namespace DominoSpark.UI
 
         private RectTransform safe, overlay, topBar, bottomBar;
         private Text levelLabel, coinsLabel, bridgesLabel, toastLabel, speedHint;
+        private GameObject hintAdBadge;
+        private bool cascadeMode;
         private Image[] bestStars;
         private UiKit.ButtonRefs ignite, resetBtn, bridgeBtn;
         private Image igniteGlow;
@@ -119,39 +124,67 @@ namespace DominoSpark.UI
 
         private void BuildTopBar()
         {
+            // Five separated elements in a layout group so the level badge and the
+            // coin pill can never overlap, whatever the coin count or screen width.
             topBar = UiKit.Rect("TopBar", safe).Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0, TopBarHeight));
+            var row = topBar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            row.childForceExpandWidth = false;
+            row.childForceExpandHeight = false;
+            row.childControlWidth = true;
+            row.childControlHeight = true;
+            row.spacing = 12f;
+            row.padding = new RectOffset(24, 24, 18, 12);
+            row.childAlignment = TextAnchor.MiddleCenter;
 
             var settings = UiKit.Button("Settings", topBar, null, 0, UiPalette.Ink, UiPalette.Cream, () => SettingsOpened?.Invoke());
-            settings.Rect.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(28, -6), new Vector2(100, 100));
+            Fixed(settings.Rect, 96, 96);
             var gearImg = UiKit.Image("Gear", settings.Rect, UiKit.Gear, UiPalette.Cream);
             gearImg.rectTransform.Stretch(18, 18, 18, 18);
 
-            var levels = UiKit.Button("Levels", topBar, "LEVELS", 34, UiPalette.Ink, UiPalette.Cream, () => LevelsOpened?.Invoke());
-            levels.Rect.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(146, -6), new Vector2(190, 100));
+            var levels = UiKit.Button("Levels", topBar, "LEVELS", 32, UiPalette.Ink, UiPalette.Cream, () => LevelsOpened?.Invoke());
+            Fixed(levels.Rect, 172, 92);
 
-            var titlePill = UiKit.Image("TitlePill", topBar, UiKit.Rounded, new Color(UiPalette.Cream.r, UiPalette.Cream.g, UiPalette.Cream.b, 0.92f));
-            titlePill.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(300, 124));
-            levelLabel = UiKit.Text("Level", topBar, "LEVEL 1", 50, UiPalette.Ink);
-            levelLabel.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(280, 64));
-            var starRow = UiKit.Rect("BestStars", topBar).Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -36), new Vector2(150, 40));
+            // Centre badge: flexible width, LEVEL N on top and the three stars tucked on its bottom edge.
+            var titlePill = UiKit.Image("TitlePill", topBar, UiKit.Rounded, new Color(UiPalette.Cream.r, UiPalette.Cream.g, UiPalette.Cream.b, 0.96f));
+            var titleLe = Fixed(titlePill.rectTransform, 220, 116);
+            titleLe.flexibleWidth = 1f;
+            levelLabel = UiKit.Text("Level", titlePill.rectTransform, "LEVEL 1", 44, UiPalette.Ink);
+            levelLabel.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(-16, 62));
+            levelLabel.resizeTextForBestFit = true;
+            levelLabel.resizeTextMinSize = 24;
+            levelLabel.resizeTextMaxSize = 44;
+            var starRow = UiKit.Rect("BestStars", titlePill.rectTransform).Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(150, 40));
             bestStars = new Image[3];
             for (int i = 0; i < 3; i++)
             {
                 bestStars[i] = UiKit.Image("Star" + i, starRow, UiKit.Star, UiPalette.Grey);
-                bestStars[i].rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 46, 0), new Vector2(40, 40));
+                bestStars[i].rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 44, 0), new Vector2(38, 38));
             }
 
-            var shop = UiKit.Button("Shop", topBar, "SHOP", 34, UiPalette.Plum, UiPalette.Cream, () => ShopOpened?.Invoke());
-            shop.Rect.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-28, -6), new Vector2(150, 100));
-
             var coins = UiKit.Button("Coins", topBar, null, 0, UiPalette.Ink, UiPalette.Cream, () => ShopOpened?.Invoke());
-            coins.Rect.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-196, -6), new Vector2(230, 100));
+            Fixed(coins.Rect, 210, 92);
             var coinIcon = UiKit.Image("CoinIcon", coins.Rect, UiKit.Circle, UiPalette.Sun);
-            coinIcon.rectTransform.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(56, 56));
+            coinIcon.rectTransform.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(54, 54));
             var coinInner = UiKit.Image("Inner", coinIcon.rectTransform, UiKit.Circle, new Color(1f, 0.72f, 0.12f));
             coinInner.rectTransform.Stretch(12, 12, 12, 12);
-            coinsLabel = UiKit.Text("Amount", coins.Rect, "0", 40, UiPalette.Cream, TextAnchor.MiddleRight);
-            coinsLabel.rectTransform.Stretch(80, 22, 8, 8);
+            coinsLabel = UiKit.Text("Amount", coins.Rect, "0", 38, UiPalette.Cream, TextAnchor.MiddleRight);
+            coinsLabel.rectTransform.Stretch(74, 20, 8, 8);
+            coinsLabel.resizeTextForBestFit = true;
+            coinsLabel.resizeTextMinSize = 20;
+            coinsLabel.resizeTextMaxSize = 38;
+
+            var shop = UiKit.Button("Shop", topBar, "SHOP", 32, UiPalette.Plum, UiPalette.Cream, () => ShopOpened?.Invoke());
+            Fixed(shop.Rect, 140, 92);
+        }
+
+        private static LayoutElement Fixed(RectTransform rect, float width, float height)
+        {
+            var le = rect.gameObject.AddComponent<LayoutElement>();
+            le.minWidth = width;
+            le.preferredWidth = width;
+            le.minHeight = height;
+            le.preferredHeight = height;
+            return le;
         }
 
         private void BuildBottomBar()
@@ -159,39 +192,63 @@ namespace DominoSpark.UI
             bottomBar = UiKit.Rect("BottomBar", safe).Anchor(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0, BottomBarHeight));
             bottomGroup = bottomBar.gameObject.AddComponent<CanvasGroup>();
 
-            var bridgesPill = UiKit.Image("BridgesPill", bottomBar, UiKit.Rounded, new Color(UiPalette.Ink.r, UiPalette.Ink.g, UiPalette.Ink.b, 0.82f));
-            bridgesPill.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 222), new Vector2(330, 60));
-            bridgesLabel = UiKit.Text("Bridges", bridgesPill.rectTransform, "BRIDGES 0/0", 34, UiPalette.Cream);
+            // JOINS placed/total counter, tucked under the dock tray.
+            var bridgesPill = UiKit.Image("JoinsPill", bottomBar, UiKit.Rounded, new Color(UiPalette.Ink.r, UiPalette.Ink.g, UiPalette.Ink.b, 0.82f));
+            bridgesPill.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 222), new Vector2(300, 56));
+            bridgesLabel = UiKit.Text("Joins", bridgesPill.rectTransform, "JOINS 0/0", 32, UiPalette.Cream);
             bridgesLabel.rectTransform.Stretch(10, 10, 4, 4);
 
             igniteGlow = UiKit.Image("IgniteGlow", bottomBar, UiKit.Glow, new Color(1f, 0.6f, 0.2f, 0.0f));
-            igniteGlow.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(720, 330));
+            igniteGlow.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(700, 320));
 
-            ignite = UiKit.Button("Ignite", bottomBar, "IGNITE", 66, UiPalette.Coral, Color.white, () => IgnitePressed?.Invoke());
-            ignite.Rect.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(420, 150));
+            // Centre: coral IGNITE with a gold rim; becomes TAP TO SPEED UP during a cascade.
+            var rim = UiKit.Image("IgniteRim", bottomBar, UiKit.Rounded, UiPalette.Sun);
+            rim.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(432, 152));
+            ignite = UiKit.Button("Ignite", bottomBar, "IGNITE", 62, UiPalette.Coral, Color.white, OnCentrePressed);
+            ignite.Rect.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(416, 136));
             ignite.Label.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0, -4);
+            ignite.Label.resizeTextForBestFit = true;
+            ignite.Label.resizeTextMinSize = 26;
+            ignite.Label.resizeTextMaxSize = 62;
 
-            resetBtn = UiKit.Button("Reset", bottomBar, "RESET", 34, UiPalette.Ink, UiPalette.Cream, () => ResetPressed?.Invoke());
-            resetBtn.Rect.Anchor(new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0.5f), new Vector2(28, 120), new Vector2(190, 110));
+            resetBtn = UiKit.Button("Reset", bottomBar, "RESET", 40, UiPalette.Ink, UiPalette.Cream, () => ResetPressed?.Invoke());
+            resetBtn.Rect.Anchor(new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0.5f), new Vector2(28, 110), new Vector2(240, 112));
 
-            bridgeBtn = UiKit.Button("PlaceBridge", bottomBar, "PLACE 1\nBRIDGE", 30, UiPalette.Mint, UiPalette.Ink, () => PlaceBridgePressed?.Invoke());
-            bridgeBtn.Rect.Anchor(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-28, 120), new Vector2(210, 120));
-            bridgeBtn.Label.rectTransform.Stretch(12, 46, 6, 6);
-            AdBadge(bridgeBtn.Rect);
+            bridgeBtn = UiKit.Button("Hint", bottomBar, "HINT", 40, UiPalette.Mint, UiPalette.Ink, () => PlaceBridgePressed?.Invoke());
+            bridgeBtn.Rect.Anchor(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-28, 110), new Vector2(240, 112));
+            bridgeBtn.Label.rectTransform.Stretch(12, 40, 6, 6);
+            hintAdBadge = AdBadge(bridgeBtn.Rect);
 
+            // Legacy speed pill kept as a hidden anchor so SetMode stays simple.
             var hintPill = UiKit.Image("SpeedHint", safe, UiKit.Rounded, new Color(UiPalette.Ink.r, UiPalette.Ink.g, UiPalette.Ink.b, 0.7f));
             hintPill.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(420, 64));
-            var hintText = UiKit.Text("Label", hintPill.rectTransform, "TAP TO SPEED UP", 30, UiPalette.Cream);
-            hintText.rectTransform.Stretch(10, 10, 4, 4);
-            speedHint = hintText;
+            speedHint = UiKit.Text("Label", hintPill.rectTransform, "", 30, UiPalette.Cream);
+            hintPill.gameObject.SetActive(false);
         }
 
-        private static void AdBadge(RectTransform parent)
+        private void OnCentrePressed()
+        {
+            if (cascadeMode)
+            {
+                SpeedUpPressed?.Invoke();
+                ignite.Label.text = "2x SPEED";
+            }
+            else
+            {
+                IgnitePressed?.Invoke();
+            }
+        }
+
+        /// <summary>Free hints show a small HINT count; when they run out the AD badge appears.</summary>
+        public void SetHintBadge(bool adRequired) { if (hintAdBadge != null) hintAdBadge.SetActive(adRequired); }
+
+        private static GameObject AdBadge(RectTransform parent)
         {
             var badge = UiKit.Image("AdBadge", parent, UiKit.Rounded, UiPalette.Ink);
             badge.rectTransform.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(44, 44));
             var play = UiKit.Text("Play", badge.rectTransform, "AD", 20, UiPalette.Sun);
             play.rectTransform.Stretch();
+            return badge.gameObject;
         }
 
         private void BuildToast()
@@ -236,8 +293,22 @@ namespace DominoSpark.UI
                 float size = i == 1 ? 190 : 150;
                 winStars[i].rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 180, i == 1 ? 20 : 0), new Vector2(size, size));
             }
-            winCoins = UiKit.Text("Coins", card, "+0", 60, UiPalette.Coral);
-            winCoins.rectTransform.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -410), new Vector2(700, 80));
+            // [coin] +amount row, sized to its content and centred on the card.
+            var coinRow = UiKit.Rect("CoinRow", card).Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -410), new Vector2(0, 80));
+            var rowLayout = coinRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            rowLayout.spacing = 16f;
+            rowLayout.childAlignment = TextAnchor.MiddleCenter;
+            rowLayout.childControlWidth = true;
+            rowLayout.childControlHeight = true;
+            rowLayout.childForceExpandWidth = false;
+            var rowFit = coinRow.gameObject.AddComponent<ContentSizeFitter>();
+            rowFit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var rowCoin = UiKit.Image("Coin", coinRow, UiKit.Circle, UiPalette.Sun);
+            Fixed(rowCoin.rectTransform, 64, 64);
+            var rowCoinInner = UiKit.Image("Inner", rowCoin.rectTransform, UiKit.Circle, new Color(1f, 0.72f, 0.12f));
+            rowCoinInner.rectTransform.Stretch(14, 14, 14, 14);
+            winCoins = UiKit.Text("Coins", coinRow, "+0", 60, UiPalette.Coral);
+            winCoins.horizontalOverflow = HorizontalWrapMode.Overflow;
             winStats = UiKit.Text("Stats", card, "", 32, UiPalette.InkSoft, TextAnchor.MiddleCenter, FontStyle.Normal);
             winStats.rectTransform.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -490), new Vector2(780, 60));
 
@@ -262,7 +333,7 @@ namespace DominoSpark.UI
 
             var retry = UiKit.Button("Retry", card, "ADJUST & RETRY", 46, UiPalette.Coral, Color.white, () => RetryPressed?.Invoke());
             retry.Rect.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 190), new Vector2(620, 124));
-            failHintBtn = UiKit.Button("Hint", card, "PLACE 1 BRIDGE", 38, UiPalette.Mint, UiPalette.Ink, () => PlaceBridgePressed?.Invoke());
+            failHintBtn = UiKit.Button("Hint", card, "HINT", 38, UiPalette.Mint, UiPalette.Ink, () => PlaceBridgePressed?.Invoke());
             failHintBtn.Rect.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(620, 110));
             failHintBtn.Label.rectTransform.Stretch(12, 60, 6, 6);
             AdBadge(failHintBtn.Rect);
@@ -271,11 +342,11 @@ namespace DominoSpark.UI
 
         private RectTransform BuildShopPanel()
         {
-            var panel = Modal("ShopPanel", "COLLECTION", 1500, out var card);
+            var panel = Modal("ShopPanel", "SHOP", 1760, out var card);
             CloseButton(card);
-            shopList = UiKit.Rect("List", card).Stretch(40, 40, 150, 40);
+            shopList = UiKit.Rect("List", card).Stretch(40, 40, 140, 30);
             var layout = shopList.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 14;
+            layout.spacing = 10;
             layout.childControlHeight = true;
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
@@ -285,7 +356,7 @@ namespace DominoSpark.UI
 
         private RectTransform BuildSettingsPanel()
         {
-            var panel = Modal("SettingsPanel", "SETTINGS", 800, out var card);
+            var panel = Modal("SettingsPanel", "SETTINGS", 950, out var card);
             CloseButton(card);
             var sound = UiKit.Button("Sound", card, "SOUND: ON", 44, UiPalette.Ink, UiPalette.Cream, () => SoundToggled?.Invoke(!soundOn));
             sound.Rect.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(620, 120));
@@ -293,8 +364,10 @@ namespace DominoSpark.UI
             var haptics = UiKit.Button("Haptics", card, "HAPTICS: ON", 44, UiPalette.Ink, UiPalette.Cream, () => HapticsToggled?.Invoke(!hapticsOn));
             haptics.Rect.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -320), new Vector2(620, 120));
             hapticsLabel = haptics.Label;
+            var themes = UiKit.Button("Themes", card, "THEMES", 44, UiPalette.Plum, UiPalette.Cream, () => ThemesOpened?.Invoke());
+            themes.Rect.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -470), new Vector2(620, 120));
             var reset = UiKit.Button("ResetProgress", card, "RESET PROGRESS", 40, UiPalette.Coral, Color.white, OnResetProgressTapped);
-            reset.Rect.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -470), new Vector2(620, 120));
+            reset.Rect.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -620), new Vector2(620, 120));
             resetLabel = reset.Label;
             var ver = UiKit.Text("Version", card, "Domino Spark  v" + Application.version, 28, UiPalette.InkSoft, TextAnchor.MiddleCenter, FontStyle.Normal);
             ver.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(700, 50));
@@ -319,12 +392,22 @@ namespace DominoSpark.UI
             next.Rect.Anchor(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-50, 50), new Vector2(150, 110));
             levelsPageLabel = UiKit.Text("Page", card, "1-20", 40, UiPalette.Ink);
             levelsPageLabel.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(400, 110));
+            if (Debug.isDebugBuild)
+            {
+                // Development builds only: unlock every level and jump five pages at a time for QA.
+                var dev = UiKit.Button("DevUnlock", card, "DEV: ALL", 28, UiPalette.Plum, UiPalette.Cream, () => { devUnlockAll = !devUnlockAll; RefreshLevels(); });
+                dev.Rect.Anchor(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -40), new Vector2(170, 80));
+                var jump = UiKit.Button("DevJump", card, ">>", 40, UiPalette.Plum, UiPalette.Cream, () => ChangeLevelsPage(5));
+                jump.Rect.Anchor(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-220, 50), new Vector2(110, 110));
+            }
             return panel;
         }
 
         // ------------------------------------------------------------------
         // Display API
         // ------------------------------------------------------------------
+        private bool devUnlockAll;
+
         public float TopFraction => ScreenFraction(TopBarHeight);
         public float BottomFraction => ScreenFraction(BottomBarHeight);
 
@@ -346,7 +429,7 @@ namespace DominoSpark.UI
             if (!animate)
             {
                 coinsShown = coins;
-                coinsLabel.text = coins.ToString();
+                coinsLabel.text = coins.ToString("N0");
                 coinsRollStart = -1f;
                 return;
             }
@@ -356,14 +439,14 @@ namespace DominoSpark.UI
 
         public void SetBridges(int filled, int total)
         {
-            bridgesLabel.text = total > 0 ? $"BRIDGES {filled}/{total}" : "";
+            bridgesLabel.text = total > 0 ? $"JOINS {filled}/{total}" : "";
             bridgesLabel.transform.parent.gameObject.SetActive(total > 0);
         }
 
         public void SetIgniteReady(bool ready)
         {
             igniteReady = ready;
-            ignite.Background.color = ready ? UiPalette.Coral : new Color(0.78f, 0.62f, 0.58f, 1f);
+            ignite.Background.color = ready || cascadeMode ? UiPalette.Coral : new Color(0.78f, 0.62f, 0.58f, 1f);
         }
 
         public void SetPlaceBridgeAvailable(bool available)
@@ -374,10 +457,23 @@ namespace DominoSpark.UI
 
         public void SetMode(HudMode mode)
         {
-            bottomGroup.alpha = mode == HudMode.Build ? 1f : 0f;
-            bottomGroup.interactable = mode == HudMode.Build;
-            bottomGroup.blocksRaycasts = mode == HudMode.Build;
-            speedHint.transform.parent.gameObject.SetActive(mode == HudMode.Cascade);
+            cascadeMode = mode == HudMode.Cascade;
+            bool visible = mode != HudMode.Result;
+            bottomGroup.alpha = visible ? 1f : 0f;
+            bottomGroup.interactable = visible;
+            bottomGroup.blocksRaycasts = visible;
+            resetBtn.Button.interactable = !cascadeMode;
+            bridgeBtn.Button.interactable = !cascadeMode && bridgeBtn.Button.interactable;
+            resetBtn.Rect.GetComponent<Image>().color = cascadeMode ? new Color(UiPalette.Ink.r, UiPalette.Ink.g, UiPalette.Ink.b, 0.45f) : UiPalette.Ink;
+            if (cascadeMode)
+            {
+                ignite.Label.text = "TAP TO SPEED UP";
+                ignite.Background.color = UiPalette.Coral;
+            }
+            else
+            {
+                ignite.Label.text = "IGNITE";
+            }
         }
 
         public void Toast(string message, float seconds = 2.4f)
@@ -409,7 +505,7 @@ namespace DominoSpark.UI
             winStarCount = stars;
             starsChimed = 0;
             winShownAt = Time.unscaledTime;
-            winCoins.text = "+" + coins + " COINS";
+            winCoins.text = "+" + coins.ToString("N0");
             winStats.text = stats;
             feverBtn.Rect.gameObject.SetActive(feverOffered);
             feverBtn.Button.interactable = feverOffered;
@@ -419,9 +515,9 @@ namespace DominoSpark.UI
 
         public void FeverClaimed(int totalCoins)
         {
-            winCoins.text = "+" + totalCoins + " COINS  (2x FEVER!)";
+            winCoins.text = "+" + totalCoins.ToString("N0") + "  2x FEVER!";
             feverBtn.Button.interactable = false;
-            feverBtn.Label.text = "FEVER CLAIMED";
+            feverBtn.Rect.gameObject.SetActive(false);
         }
 
         public void ShowFail(string title, string reason, string progress)
@@ -444,6 +540,15 @@ namespace DominoSpark.UI
         {
             if (shopStore == null || shopList == null) return;
             UiKit.Clear(shopList);
+            Header(shopList, "THEMES  (FREE)");
+            string activeTheme = string.IsNullOrEmpty(shopStore.Data.SelectedTheme) ? ThemeLibrary.DefaultId : shopStore.Data.SelectedTheme;
+            foreach (var t in ThemeLibrary.All)
+            {
+                var theme = t;
+                bool themeOn = activeTheme == theme.id && shopStore.Data.SelectedSet == DominoSet.IvoryGold.Id &&
+                               shopStore.Data.SelectedEnvironment == BoardEnvironment.GoldenTerrace.Id;
+                ThemeRow(shopList, theme, themeOn, () => ThemeChosen?.Invoke(theme));
+            }
             Header(shopList, "DOMINO SETS");
             foreach (var s in DominoSet.All)
             {
@@ -464,15 +569,55 @@ namespace DominoSpark.UI
 
         private static void Header(Transform list, string text)
         {
-            var t = UiKit.Text("Header", list, text, 40, UiPalette.Plum, TextAnchor.LowerLeft);
+            var t = UiKit.Text("Header", list, text, 38, UiPalette.Plum, TextAnchor.LowerLeft);
             var le = t.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = 76;
+            le.preferredHeight = 64;
+        }
+
+        /// <summary>A theme with a live mini preview: backdrop, checker tiles, a domino and the accents.</summary>
+        private void ThemeRow(Transform list, ThemeDefinition theme, bool selected, Action onTap)
+        {
+            var p = theme.palette;
+            var row = UiKit.Image("Theme_" + theme.id, list, UiKit.Rounded, Color.white);
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 112;
+            var preview = UiKit.Image("Preview", row.rectTransform, UiKit.Rounded, theme.C(p.backgroundTop));
+            preview.rectTransform.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(200, 88));
+            var frame = UiKit.Image("Frame", preview.rectTransform, UiKit.Rounded, theme.C(p.frame));
+            frame.rectTransform.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(108, 72));
+            for (int i = 0; i < 6; i++)
+            {
+                var tile = UiKit.Image("Tile" + i, frame.rectTransform, null, theme.C(((i + i / 3) & 1) == 0 ? p.tileA : p.tileB));
+                tile.rectTransform.Anchor(new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(6 + (i % 3) * 32, 6 + (i / 3) * 30), new Vector2(31, 29));
+            }
+            var domino = UiKit.Image("Domino", preview.rectTransform, UiKit.Rounded, theme.C(p.dominoBody));
+            domino.rectTransform.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-46, 0), new Vector2(30, 64));
+            var pip = UiKit.Image("Pip", domino.rectTransform, UiKit.Circle, theme.C(p.dominoPip));
+            pip.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(12, 12));
+            var gem = UiKit.Image("Goal", preview.rectTransform, UiKit.Circle, theme.C(p.goal));
+            gem.rectTransform.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 16), new Vector2(24, 24));
+            var emit = UiKit.Image("Emitter", preview.rectTransform, UiKit.Circle, theme.C(p.emitterA));
+            emit.rectTransform.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, -16), new Vector2(24, 24));
+
+            var label = UiKit.Text("Name", row.rectTransform, theme.name, 38, UiPalette.Ink, TextAnchor.MiddleLeft);
+            label.rectTransform.Stretch(232, 250, 10, 10);
+            var btn = UiKit.Button("Action", row.rectTransform, selected ? "ACTIVE" : "USE", 34, selected ? UiPalette.Grey : UiPalette.Mint, UiPalette.Ink, () => onTap());
+            btn.Rect.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-16, 0), new Vector2(220, 86));
+            btn.Button.interactable = !selected;
+        }
+
+        /// <summary>Recolours the whole HUD for a theme, instantly.</summary>
+        public void ApplyTheme(ThemeDefinition theme)
+        {
+            var from = UiPalette.Snapshot();
+            UiPalette.Apply(theme);
+            UiTheming.Remap(transform, from, UiPalette.Snapshot());
+            if (shopPanel != null && shopPanel.gameObject.activeSelf) RefreshShop();
         }
 
         private void ShopRow(Transform list, string name, Color a, Color b, int price, bool owned, bool selected, Action onTap)
         {
             var row = UiKit.Image("Row", list, UiKit.Rounded, Color.white);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 130;
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 104;
             var sw1 = UiKit.Image("SwatchA", row.rectTransform, UiKit.Rounded, a);
             sw1.rectTransform.Anchor(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(86, 86));
             var sw2 = UiKit.Image("SwatchB", sw1.rectTransform, UiKit.Circle, b);
@@ -552,7 +697,7 @@ namespace DominoSpark.UI
             for (int id = start; id <= end; id++)
             {
                 int level = id;
-                bool unlocked = level <= shopStore.Data.HighestUnlocked;
+                bool unlocked = level <= shopStore.Data.HighestUnlocked || devUnlockAll;
                 int stars = shopStore.StarsFor(level);
                 var b = UiKit.Button("L" + level, levelsGrid, unlocked ? level.ToString() : "", 48,
                     unlocked ? (stars > 0 ? UiPalette.Ink : UiPalette.Plum) : new Color(0.8f, 0.77f, 0.72f), UiPalette.Cream,
@@ -595,7 +740,7 @@ namespace DominoSpark.UI
             {
                 float u = Mathf.Clamp01((t - coinsRollStart) / 0.8f);
                 coinsShown = Mathf.RoundToInt(Mathf.Lerp(coinsRollFrom, coinsTarget, 1f - (1f - u) * (1f - u)));
-                coinsLabel.text = coinsShown.ToString();
+                coinsLabel.text = coinsShown.ToString("N0");
                 if (u >= 1f) coinsRollStart = -1f;
             }
 

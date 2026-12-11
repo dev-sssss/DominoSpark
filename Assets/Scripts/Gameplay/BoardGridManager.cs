@@ -75,6 +75,7 @@ namespace DominoSpark.Gameplay
             Builder.BuildFloor(Board, root, CellToWorld, slotMarkers);
             float span = Mathf.Max(Board.Width, Board.Height) * CellSize + 14f;
             Builder.BuildTable(root, Vector3.zero, span);
+            Builder.BuildFrame(root, Board.Width * CellSize, Board.Height * CellSize);
 
             fixedMechs = new TileMechanism[Board.CellCount];
             for (int c = 0; c < Board.CellCount; c++)

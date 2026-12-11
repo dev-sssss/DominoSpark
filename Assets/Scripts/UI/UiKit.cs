@@ -10,18 +10,76 @@ using UnityEngine.UI;
 
 namespace DominoSpark.UI
 {
+    /// <summary>
+    /// The UI colours of the active theme. Values change when a theme is applied;
+    /// UiTheming.Remap recolours graphics that were built with the previous values.
+    /// </summary>
     public static class UiPalette
     {
-        public static readonly Color Ink = new Color32(0x2B, 0x22, 0x40, 0xFF);
-        public static readonly Color InkSoft = new Color32(0x3D, 0x32, 0x5A, 0xFF);
-        public static readonly Color Cream = new Color32(0xFF, 0xF3, 0xDC, 0xFF);
-        public static readonly Color Coral = new Color32(0xFF, 0x6B, 0x4A, 0xFF);
-        public static readonly Color Sun = new Color32(0xFF, 0xC9, 0x3C, 0xFF);
-        public static readonly Color Mint = new Color32(0x5C, 0xC8, 0xA1, 0xFF);
-        public static readonly Color Sky = new Color32(0x5B, 0xA8, 0xF5, 0xFF);
-        public static readonly Color Plum = new Color32(0x7A, 0x5C, 0xC8, 0xFF);
-        public static readonly Color Grey = new Color32(0xB9, 0xB2, 0xA6, 0xFF);
-        public static readonly Color Dim = new Color(0.08f, 0.06f, 0.12f, 0.72f);
+        public static Color Ink = new Color32(0x2B, 0x22, 0x40, 0xFF);
+        public static Color InkSoft = new Color32(0x3D, 0x32, 0x5A, 0xFF);
+        public static Color Cream = new Color32(0xFF, 0xF3, 0xDC, 0xFF);
+        public static Color Coral = new Color32(0xFF, 0x6B, 0x4A, 0xFF);
+        public static Color Sun = new Color32(0xFF, 0xC9, 0x3C, 0xFF);
+        public static Color Mint = new Color32(0x5C, 0xC8, 0xA1, 0xFF);
+        public static Color Sky = new Color32(0x5B, 0xA8, 0xF5, 0xFF);
+        public static Color Plum = new Color32(0x7A, 0x5C, 0xC8, 0xFF);
+        public static Color Grey = new Color32(0xB9, 0xB2, 0xA6, 0xFF);
+        public static Color Dim = new Color(0.08f, 0.06f, 0.12f, 0.72f);
+
+        public static Color[] Snapshot() => new[] { Ink, InkSoft, Cream, Coral, Sun, Mint, Sky, Plum, Grey };
+
+        public static void Apply(DominoSpark.Meta.ThemeDefinition theme)
+        {
+            var p = theme.palette;
+            Ink = theme.C(p.uiInk);
+            InkSoft = theme.C(p.uiInkSoft);
+            Cream = theme.C(p.uiCream);
+            Coral = theme.C(p.uiPrimary);
+            Sun = theme.C(p.uiGold);
+            Mint = theme.C(p.uiSuccess);
+            Sky = theme.C(p.uiInfo);
+            Plum = theme.C(p.uiShop);
+            Grey = theme.C(p.uiMuted);
+            Dim = new Color(Ink.r * 0.35f, Ink.g * 0.35f, Ink.b * 0.35f, 0.72f);
+        }
+    }
+
+    /// <summary>Remembers which palette role a graphic was built with.</summary>
+    public sealed class UiThemeRole : MonoBehaviour
+    {
+        public int Role = -1;
+    }
+
+    public static class UiTheming
+    {
+        /// <summary>
+        /// Recolours every graphic under root from the old palette to the new one,
+        /// keeping each graphic's own alpha. Graphics are tagged with their role the
+        /// first time they are matched, so later switches stay exact.
+        /// </summary>
+        public static void Remap(Transform root, Color[] from, Color[] to)
+        {
+            foreach (var g in root.GetComponentsInChildren<Graphic>(true))
+            {
+                var tag = g.GetComponent<UiThemeRole>();
+                int role = tag != null ? tag.Role : Match(g.color, from);
+                if (role < 0) continue;
+                if (tag == null) g.gameObject.AddComponent<UiThemeRole>().Role = role;
+                var c = to[role];
+                g.color = new Color(c.r, c.g, c.b, g.color.a);
+            }
+        }
+
+        private static int Match(Color c, Color[] palette)
+        {
+            for (int i = 0; i < palette.Length; i++)
+            {
+                var p = palette[i];
+                if (Mathf.Abs(p.r - c.r) < 0.006f && Mathf.Abs(p.g - c.g) < 0.006f && Mathf.Abs(p.b - c.b) < 0.006f) return i;
+            }
+            return -1;
+        }
     }
 
     public static class UiKit

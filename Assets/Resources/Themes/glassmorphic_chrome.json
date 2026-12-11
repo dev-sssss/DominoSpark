@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "glassmorphic_chrome",
+  "name": "Glassmorphic Chrome",
+  "version": 1,
+  "price": 0,
+  "palette": {
+    "backgroundTop": "#EAE6FA", "backgroundBottom": "#B9C3E8", "frame": "#C9CEDF",
+    "tileA": "#DCE3F5", "tileB": "#CBD4EE", "tileSide": "#9AA6C8",
+    "slot": "#8E98BC", "slotGlow": "#7FE7FF", "abyss": "#4C5578",
+    "dominoBody": "#E6ECF6", "dominoPip": "#5E6A8C", "dominoPipGlow": "#1E2A40", "dominoEdge": "#BFC8DC",
+    "joinMetal": "#D9DEE8", "joinAccent": "#7FE7FF",
+    "emitterA": "#7FE7FF", "emitterB": "#F2A0D6", "goal": "#FF7AB8",
+    "polarityCyan": "#7FE7FF", "polarityCoral": "#FFA58A", "polarityMagenta": "#C88BFF",
+    "uiInk": "#4A5378", "uiInkSoft": "#6A7398", "uiCream": "#F6F8FF",
+    "uiPrimary": "#A88BFF", "uiGold": "#F6C9E8", "uiSuccess": "#7FD8C8", "uiInfo": "#7FB8FF",
+    "uiShop": "#B48BFF", "uiMuted": "#AEB6D0",
+    "spark": "#C8F4FF", "confetti": "#F2A0D6",
+    "sun": "#F4F6FF", "ambientSky": "#C8D0F0", "ambientEquator": "#B0B8D8", "ambientGround": "#6A7098"
+  },
+  "material": {
+    "dominoMetallic": 0.85, "dominoSmoothness": 0.95, "dominoEmission": 0.0,
+    "tileSmoothness": 0.92, "joinMetallic": 1.0, "joinSmoothness": 0.97, "joinEmission": 0.5,
+    "transparency": 0.35, "rimGlow": 0.5, "sunIntensity": 1.2, "sunPitch": 58, "sunYaw": -25
+  },
+  "style": { "pipStyle": "etched_glass", "tileBevel": "glass", "joinLook": "chrome_glass", "pillShape": "squircle" },
+  "post": { "bloom": 1.0, "bloomThreshold": 0.85, "vignette": 0.1, "saturation": -4, "contrast": 6 },
+  "particleColors": ["#C8F4FF", "#F2A0D6", "#C88BFF", "#FFFFFF"],
+  "textures": []
+}

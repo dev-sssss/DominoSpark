@@ -104,18 +104,21 @@ namespace DominoSpark.Gameplay
             Hud.RetryPressed += Retry;
             Hud.NextPressed += NextLevel;
             Hud.FeverPressed += ClaimFever;
+            Hud.SpeedUpPressed += () => { if (State == LevelState.Cascading) Director.FastForward(); };
             Hud.ShopOpened += () => { if (CanOpenMenu) Hud.ShowShop(Progress); };
             Hud.SettingsOpened += () => { if (CanOpenMenu) Hud.ShowSettings(Progress.Data.SoundOn, Progress.Data.HapticsOn); };
             Hud.LevelsOpened += () => { if (CanOpenMenu) Hud.ShowLevels(Progress, Catalog.Count, Level != null ? Level.Id : 1); };
             Hud.PanelClosed += OnPanelClosed;
             Hud.LevelChosen += id =>
             {
-                if (id > Progress.Data.HighestUnlocked) return;
+                if (id > Progress.Data.HighestUnlocked && !Debug.isDebugBuild) return;
                 Hud.HideAll();
                 StartLevel(id);
             };
             Hud.SetChosen += ChooseSet;
             Hud.EnvironmentChosen += ChooseEnvironment;
+            Hud.ThemeChosen += ChooseTheme;
+            Hud.ThemesOpened += () => Hud.ShowShop(Progress);
             Hud.SoundToggled += on =>
             {
                 Progress.Data.SoundOn = on;
@@ -377,7 +380,7 @@ namespace DominoSpark.Gameplay
                 adBusy = false;
                 if (outcome != AdOutcome.Rewarded || feverUsed || State != LevelState.Won) return;
                 feverUsed = true;
-                Progress.AddCoins(lastCoins);
+                Progress.AddCoins(RewardCalculator.FeverBonus(lastCoins));
                 if (Sound != null) Sound.Coin();
                 HapticsService.Medium();
                 Hud.FeverClaimed(lastCoins * 2);
@@ -425,11 +428,28 @@ namespace DominoSpark.Gameplay
             Hud.RefreshShop();
         }
 
+        /// <summary>Picks a theme from the THEMES picker: all themes are free and switch instantly.</summary>
+        public void ChooseTheme(ThemeDefinition theme)
+        {
+            if (theme == null) return;
+            Progress.Data.SelectedTheme = theme.id;
+            // The theme supplies its own dominoes and board; shop skins can still override afterwards.
+            Progress.Data.SelectedSet = DominoSet.IvoryGold.Id;
+            Progress.Data.SelectedEnvironment = BoardEnvironment.GoldenTerrace.Id;
+            Progress.Save();
+            ApplyTheme();
+            Hud.RefreshShop();
+        }
+
         public void ApplyTheme()
         {
-            var set = DominoSet.Find(Progress.Data.SelectedSet);
-            var env = BoardEnvironment.Find(Progress.Data.SelectedEnvironment);
-            Builder.ApplyTheme(set, env);
+            var theme = ThemeLibrary.Resolve(Progress.Data.SelectedTheme);
+            // Default ("ivory_gold"/"golden_terrace") selections mean "use the theme's own look".
+            var set = Progress.Data.SelectedSet == DominoSet.IvoryGold.Id ? theme.ToDominoSet() : DominoSet.Find(Progress.Data.SelectedSet);
+            var env = Progress.Data.SelectedEnvironment == BoardEnvironment.GoldenTerrace.Id ? theme.ToEnvironment() : BoardEnvironment.Find(Progress.Data.SelectedEnvironment);
+            Builder.ApplyTheme(set, env, theme);
+            Hud.ApplyTheme(theme);
+            ThemeLibrary.SetActive(theme);
             if (CameraTracker != null)
             {
                 CameraTracker.Cam.clearFlags = CameraClearFlags.SolidColor;
@@ -449,6 +469,20 @@ namespace DominoSpark.Gameplay
             {
                 bloom.intensity.overrideState = true;
                 bloom.intensity.value = env.Bloom;
+                bloom.threshold.overrideState = true;
+                bloom.threshold.value = theme.post.bloomThreshold;
+            }
+            if (PostVolume != null && PostVolume.profile != null && PostVolume.profile.TryGet(out Vignette vignette))
+            {
+                vignette.intensity.overrideState = true;
+                vignette.intensity.value = theme.post.vignette;
+            }
+            if (PostVolume != null && PostVolume.profile != null && PostVolume.profile.TryGet(out ColorAdjustments grade))
+            {
+                grade.saturation.overrideState = true;
+                grade.saturation.value = theme.post.saturation;
+                grade.contrast.overrideState = true;
+                grade.contrast.value = theme.post.contrast;
             }
         }
 

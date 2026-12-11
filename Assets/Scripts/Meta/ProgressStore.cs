@@ -19,6 +19,8 @@ namespace DominoSpark.Meta
         public List<string> OwnedEnvironments = new List<string> { BoardEnvironment.GoldenTerrace.Id };
         public string SelectedSet = DominoSet.IvoryGold.Id;
         public string SelectedEnvironment = BoardEnvironment.GoldenTerrace.Id;
+        // Added with the theme picker; older saves load it as empty -> default theme.
+        public string SelectedTheme = ThemeLibrary.DefaultId;
         public bool SoundOn = true;
         public bool HapticsOn = true;
         public int TotalCascades;
@@ -151,6 +153,13 @@ namespace DominoSpark.Meta
             int coins = Mathf.RoundToInt(baseCoins * mult);
             return firstClear ? coins : Mathf.Max(3, coins / 4);
         }
+
+        /// <summary>
+        /// Coins added when the 2x FEVER ad is watched. The base payout was already
+        /// credited when the level was cleared, so the bonus is exactly one more base
+        /// payout: the total earned is 2x, never 3x.
+        /// </summary>
+        public static int FeverBonus(int basePayout) => Math.Max(0, basePayout);
 
         /// <summary>Fever doubling is offered only for multi-branch clears.</summary>
         public static bool FeverEligible(LevelDefinition level) => level.IsMultiBranch;

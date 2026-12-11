@@ -28,7 +28,7 @@ namespace DominoSpark.Visuals
 
         [Tooltip("Seconds per simulation tick at normal speed.")]
         public float TickSeconds = 0.13f;
-        public float FastForwardSpeed = 3.2f;
+        public float FastForwardSpeed = 2f;
         [Tooltip("Ticks of look-ahead given to the camera.")]
         public int CameraLookaheadTicks = 4;
 
@@ -134,7 +134,8 @@ namespace DominoSpark.Visuals
             var k = tiles[nb].Kind;
             if (!clearedCells[nb]) return false;
             return k == TileKind.Domino || k == TileKind.Switch || k == TileKind.Gate || k == TileKind.Booster ||
-                   k == TileKind.Crown || k == TileKind.Firecracker || k == TileKind.Crystal;
+                   k == TileKind.Crown || k == TileKind.Firecracker || k == TileKind.Crystal ||
+                   TileKinds.IsMaskJoin(k) || k == TileKind.Overpass || k == TileKind.Turntable || k == TileKind.Portal;
         }
 
         private void ScheduleMechanisms(CascadeResult r, Board board, Tile[] tiles)
@@ -150,10 +151,11 @@ namespace DominoSpark.Visuals
                         if (mech == null) break;
                         int cell = e.Cell;
                         mech.Topple(t0, e.Dir, side => Continues(tiles, board, cell, side));
-                        if (tiles[e.Cell].Kind == TileKind.Booster)
+                        if (tiles[e.Cell].Kind == TileKind.Booster || tiles[e.Cell].Kind == TileKind.Spring)
                         {
                             int launch = Dirs.SingleDir(tiles[e.Cell].Mask);
-                            mech.Launch(t0, Board.CellToWorldUnclamped(board.X(e.Cell) + Dirs.DX[launch] * 2, board.Y(e.Cell) + Dirs.DY[launch] * 2), launch);
+                            int dist = tiles[e.Cell].Kind == TileKind.Spring ? CascadeRules.SpringDist : 2;
+                            mech.Launch(t0, Board.CellToWorldUnclamped(board.X(e.Cell) + Dirs.DX[launch] * dist, board.Y(e.Cell) + Dirs.DY[launch] * dist), launch);
                         }
                         break;
                     case CascadeEventKind.Lit:
@@ -329,7 +331,15 @@ namespace DominoSpark.Visuals
                             }
                             break;
                         case TileKind.Booster:
+                        case TileKind.Spring:
                             if (audio != null) audio.Boing();
+                            break;
+                        case TileKind.Portal:
+                        case TileKind.Prism:
+                        case TileKind.Overdrive:
+                        case TileKind.Pulse:
+                            if (audio != null) audio.SwitchChime();
+                            if (Fx != null) Fx.Burst(pos + Vector3.up * 0.4f, Board.Builder != null ? Board.Builder.SparkColor : Color.white, 14, 2.2f, 0.2f, 0.45f);
                             break;
                         case TileKind.Crown:
                             if (audio != null) audio.Fanfare();

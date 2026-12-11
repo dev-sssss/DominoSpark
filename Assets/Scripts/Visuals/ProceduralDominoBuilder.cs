@@ -631,6 +631,11 @@ namespace DominoSpark.Visuals
             StoneMat, CrystalMat, BarrelMat, BandMat, FuseMat, MetalMat, PadMat, ArrowMat, AbyssMat, TableMat,
             ShelfMat, ParticleMat, TrailMat, SparkMat, FailMat, CharredMat;
         public Material[] GateMats, LaserMats;
+        // Rules-v2 joins, board frame and polarity, all driven by the active ThemeDefinition.
+        public Material JoinMat, JoinAccentMat, JoinGlowMat, FrameMat, PortalMat, GlassMat;
+        public Material[] PolarityMats;
+        public ThemeDefinition Theme { get; private set; }
+        public Mesh RingMesh, DiscMesh;
 
         private Texture2D faceTex, faceGlowTex, tableTex, dotTex;
 
@@ -697,6 +702,8 @@ namespace DominoSpark.Visuals
             ChunkMesh = MeshKit.BeveledBox(new Vector3(0.2f, 0.16f, 0.18f), 0.04f, 1, Vector3.zero, -1, "Chunk");
             ChevronMesh = MeshKit.Chevron(0.3f, 0.34f, 0.07f, 0.02f);
             QuadMesh = MeshKit.Quad(1f, 1f);
+            RingMesh = MeshKit.Lathe(new[] { new Vector2(0.30f, 0f), new Vector2(0.36f, 0.02f), new Vector2(0.36f, 0.05f), new Vector2(0.30f, 0.07f) }, 28, false, false, "Ring");
+            DiscMesh = MeshKit.Lathe(new[] { new Vector2(0.001f, 0.06f), new Vector2(0.34f, 0.06f), new Vector2(0.38f, 0.03f), new Vector2(0.38f, 0f) }, 28, false, false, "Disc");
             SparkMesh = MeshKit.Gem(0.05f, 0.1f, "Spark");
         }
 
@@ -734,6 +741,14 @@ namespace DominoSpark.Visuals
                 GateMats[i] = MaterialKit.Lit(t.LitEmissive, true);
                 LaserMats[i] = MaterialKit.Additive(t.Additive);
             }
+            JoinMat = MaterialKit.Lit(t.LitEmissive, true);
+            JoinAccentMat = MaterialKit.Lit(t.LitEmissive, true);
+            JoinGlowMat = MaterialKit.Additive(t.Additive);
+            FrameMat = MaterialKit.Lit(t.Lit, false);
+            PortalMat = MaterialKit.Lit(t.LitEmissive, true);
+            GlassMat = MaterialKit.Additive(t.Additive);
+            PolarityMats = new Material[4];
+            for (int i = 0; i < PolarityMats.Length; i++) PolarityMats[i] = MaterialKit.Lit(t.LitEmissive, true);
             dotTex = TextureKit.SoftDot();
             MaterialKit.SetUnlit(ParticleMat, Color.white, dotTex);
             MaterialKit.SetUnlit(TrailMat, Color.white, dotTex);
@@ -789,7 +804,43 @@ namespace DominoSpark.Visuals
             ThemeChanged?.Invoke();
         }
 
-        public Color SparkColor => Set.Spark;
+        /// <summary>Applies a domino set and board, then the theme's join, frame, polarity and glass colours.</summary>
+        public void ApplyTheme(DominoSet set, BoardEnvironment env, ThemeDefinition theme)
+        {
+            Theme = theme;
+            ApplyTheme(set, env);
+            if (theme == null || JoinMat == null) return;
+            var p = theme.palette;
+            var m = theme.material;
+            var metal = theme.C(p.joinMetal);
+            var accent = theme.C(p.joinAccent);
+            MaterialKit.SetLit(JoinMat, metal, m.joinMetallic, m.joinSmoothness, metal * (0.25f * m.joinEmission));
+            MaterialKit.SetLit(JoinAccentMat, accent, 0.2f, 0.9f, accent * (0.6f + m.joinEmission));
+            MaterialKit.SetUnlit(JoinGlowMat, new Color(accent.r, accent.g, accent.b, 0.55f + m.rimGlow * 0.4f));
+            MaterialKit.SetLit(FrameMat, theme.C(p.frame), m.joinMetallic * 0.2f, m.tileSmoothness, Color.black);
+            var portal = theme.C(p.polarityMagenta);
+            MaterialKit.SetLit(PortalMat, portal, 0.3f, 0.9f, portal * 1.2f);
+            MaterialKit.SetUnlit(GlassMat, new Color(1f, 1f, 1f, 0.18f + m.transparency * 0.3f));
+            var pol = theme.PolarityColors;
+            for (int i = 0; i < PolarityMats.Length; i++)
+                MaterialKit.SetLit(PolarityMats[i], pol[i], 0.2f, 0.95f, pol[i] * (i == 0 ? 0.1f : 1.1f));
+            var goal = theme.C(p.goal);
+            MaterialKit.SetLit(CrystalMat, goal, 0.2f, 0.95f, goal * 0.9f);
+            var emitter = theme.C(p.emitterA);
+            MaterialKit.SetLit(StarterMat, emitter, 0.1f, 0.8f, emitter * 0.6f);
+            MaterialKit.SetLit(FloorAMat, theme.C(p.tileA), 0f, m.tileSmoothness, Color.black);
+            MaterialKit.SetLit(FloorBMat, theme.C(p.tileB), 0f, m.tileSmoothness, Color.black);
+            ThemeChanged?.Invoke();
+        }
+
+        /// <summary>Rounded tray frame under the whole board.</summary>
+        public GameObject BuildFrame(Transform root, float width, float depth)
+        {
+            var mesh = MeshKit.BeveledBox(new Vector3(width + 0.5f, 0.3f, depth + 0.5f), 0.2f, 3, new Vector3(0, -0.15f - DominoGeometry.TileHeight, 0), -1, "Frame");
+            return Part("BoardFrame", mesh, FrameMat, root, Vector3.zero, Quaternion.identity, Vector3.one, true);
+        }
+
+        public Color SparkColor => Theme != null ? Theme.C(Theme.palette.spark) : Set.Spark;
 
         public Material MaterialForFloor(int x, int y) => ((x + y) & 1) == 0 ? FloorAMat : FloorBMat;
 

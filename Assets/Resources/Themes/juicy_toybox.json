@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "juicy_toybox",
+  "name": "Juicy Toybox",
+  "version": 1,
+  "price": 0,
+  "palette": {
+    "backgroundTop": "#F4CFA8", "backgroundBottom": "#E6B587", "frame": "#C87A5A",
+    "tileA": "#66B8AA", "tileB": "#4FA194", "tileSide": "#2F6B63",
+    "slot": "#2B4550", "slotGlow": "#FFD15A", "abyss": "#3A2A2E",
+    "dominoBody": "#F7F0DF", "dominoPip": "#C8952E", "dominoPipGlow": "#3F2B05", "dominoEdge": "#D2A443",
+    "joinMetal": "#E8B545", "joinAccent": "#38D6FF",
+    "emitterA": "#38D6FF", "emitterB": "#FF5E5B", "goal": "#FF4D4D",
+    "polarityCyan": "#38D6FF", "polarityCoral": "#FF5E5B", "polarityMagenta": "#E040FB",
+    "uiInk": "#26304D", "uiInkSoft": "#3A4466", "uiCream": "#FFF6E6",
+    "uiPrimary": "#FF6B4A", "uiGold": "#FFC93C", "uiSuccess": "#4FC79A", "uiInfo": "#5BA8F5",
+    "uiShop": "#8A4FE0", "uiMuted": "#C9B9A6",
+    "spark": "#FFB547", "confetti": "#FF6B4A",
+    "sun": "#FFEDD2", "ambientSky": "#B8B4C8", "ambientEquator": "#B09080", "ambientGround": "#5A4038"
+  },
+  "material": {
+    "dominoMetallic": 0.05, "dominoSmoothness": 0.72, "dominoEmission": 0.0,
+    "tileSmoothness": 0.3, "joinMetallic": 1.0, "joinSmoothness": 0.86, "joinEmission": 0.35,
+    "transparency": 0.0, "rimGlow": 0.1, "sunIntensity": 1.3, "sunPitch": 55, "sunYaw": -35
+  },
+  "style": { "pipStyle": "recessed_gold", "tileBevel": "soft", "joinLook": "candy_gold", "pillShape": "rounded" },
+  "post": { "bloom": 0.7, "bloomThreshold": 0.95, "vignette": 0.15, "saturation": 6, "contrast": 4 },
+  "particleColors": ["#FFB547", "#FF6B4A", "#FFE08A", "#5CC8A1"],
+  "textures": []
+}

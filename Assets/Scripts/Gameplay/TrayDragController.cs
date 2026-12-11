@@ -27,6 +27,8 @@ namespace DominoSpark.Gameplay
         public float ShelfGap = 1.45f;
         public float LiftHeight = 0.55f;
         public float SnapRadiusCells = 0.75f;
+        [Tooltip("Scale of unplaced dock pieces: clean upright miniatures.")]
+        public float DockScale = 0.78f;
 
         public bool Interactable { get; set; } = true;
         public event Action PlacementsChanged;
@@ -40,7 +42,7 @@ namespace DominoSpark.Gameplay
         private Transform root;
         private GameObject shelf;
 
-        private TileMechanism pressed, dragging;
+        private TileMechanism pressed, dragging, selected;
         private Vector2 pressPos;
         private Vector3 grabOffset;
         private int dragFromSlot = -1;
@@ -72,11 +74,29 @@ namespace DominoSpark.Gameplay
                 var home = new Vector3((i - (n - 1) * 0.5f) * Spacing, -0.06f, shelfZ);
                 var mech = kit.BuildTile(piece.ToTile(), root, home, $"Tray_{i}_{piece}");
                 mech.Cell = -1;
+                MakeStatic(mech);
+                mech.transform.localScale = Vector3.one * DockScale;
                 pieces.Add(mech);
                 homes[mech] = home;
                 targets[mech] = home;
             }
             Interactable = true;
+        }
+
+        /// <summary>
+        /// Dock pieces never take part in physics: any rigidbody is kinematic and any
+        /// solid collider is off, so unplaced joins cannot topple into each other.
+        /// Only the touch-picking trigger stays active.
+        /// </summary>
+        private static void MakeStatic(TileMechanism piece)
+        {
+            foreach (var body in piece.GetComponentsInChildren<Rigidbody>(true))
+            {
+                body.isKinematic = true;
+                body.detectCollisions = false;
+            }
+            foreach (var col in piece.GetComponentsInChildren<Collider>(true))
+                if (!col.isTrigger) col.enabled = false;
         }
 
         public void Clear()
@@ -274,6 +294,22 @@ namespace DominoSpark.Gameplay
                     pressed = m;
                     pressPos = input.Position;
                 }
+                else if (m == null && selected != null && FloorPoint(input.Position, 0f, out var floor))
+                {
+                    // Tap-to-place: the selected dock piece snaps into the tapped slot.
+                    int slot = Board.NearestSlot(floor, SnapRadiusCells);
+                    var occupant = slot >= 0 ? Board.PieceInSlot(slot) : null;
+                    if (slot >= 0 && (occupant == null || !occupant.Locked))
+                    {
+                        if (occupant != null && occupant != selected) MoveHome(occupant);
+                        MoveToSlot(selected, slot);
+                        var a = ProceduralDominoAudio.Instance;
+                        if (a != null) a.Clack(0, 1);
+                        HapticsService.Medium();
+                        Select(null);
+                        Changed();
+                    }
+                }
                 else if (m != null && m.Locked)
                 {
                     // Ad-placed bridges are locked in their verified slot.
@@ -293,14 +329,34 @@ namespace DominoSpark.Gameplay
 
             if (input.Up && pressed != null)
             {
-                if (dragging != null) EndDrag(input.Position);
+                if (dragging != null)
+                {
+                    Select(null);
+                    EndDrag(input.Position);
+                }
                 else Tap(pressed);
                 pressed = null;
             }
         }
 
+        private void Select(TileMechanism piece)
+        {
+            selected = piece;
+            Board.SetHover(-1, false);
+        }
+
         private void Tap(TileMechanism piece)
         {
+            // A dock piece is selected by the first tap; a second tap (or a tap on a
+            // placed piece) rotates it 90 degrees clockwise.
+            if (Board.SlotOf(piece) < 0 && selected != piece)
+            {
+                Select(piece);
+                var sa = ProceduralDominoAudio.Instance;
+                if (sa != null) sa.Click();
+                HapticsService.Light();
+                return;
+            }
             if (!piece.AsPiece.IsRotatable) return;
             piece.RotateClockwise();
             var a = ProceduralDominoAudio.Instance;
@@ -378,6 +434,7 @@ namespace DominoSpark.Gameplay
             if (Board != null) Board.SetHover(-1, false);
             dragging = null;
             pressed = null;
+            selected = null;
             hoverSlot = -1;
             dragFromSlot = -1;
         }
@@ -390,7 +447,10 @@ namespace DominoSpark.Gameplay
             {
                 if (p == null || !targets.TryGetValue(p, out var target)) continue;
                 var t = p.transform;
+                if (p == selected && p != dragging) target += Vector3.up * (LiftHeight * 0.6f);
                 t.localPosition = Vector3.Lerp(t.localPosition, target, k);
+                float scale = (p == dragging || Board.SlotOf(p) >= 0) ? 1f : DockScale;
+                t.localScale = Vector3.Lerp(t.localScale, Vector3.one * scale, k);
                 if (p == dragging)
                 {
                     var vel = (t.position - lastDragPos) / Mathf.Max(dt, 0.0001f);
