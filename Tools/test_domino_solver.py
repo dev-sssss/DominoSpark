@@ -351,10 +351,10 @@ class GeneratedLevels(unittest.TestCase):
 
     def test_header(self):
         self.assertEqual(self.data["format"], "domino-spark-levels")
-        self.assertEqual(self.data["count"], 1000)
-        self.assertEqual(len(self.levels), 1000)
+        self.assertEqual(self.data["count"], 500)
+        self.assertEqual(len(self.levels), 500)
         self.assertEqual(self.data["rules"], g.rules_dict())
-        self.assertEqual([l["id"] for l in self.levels], list(range(1, 1001)))
+        self.assertEqual([l["id"] for l in self.levels], list(range(1, 501)))
 
     def test_every_solution_clears_one_hundred_percent(self):
         for lvl in self.levels:

@@ -117,6 +117,15 @@ namespace DominoSpark.Tests
         }
 
         [Test]
+        public void VersionOneLevelFilesStillLoad()
+        {
+            const string v1 = "{\"format\":\"domino-spark-levels\",\"version\":1,\"seed\":1,\"rules\":{\"version\":1,\"dominoDelay\":1," +
+                              "\"boosterDelay\":2,\"fuseDelay\":3,\"blastDelay\":1,\"switchLatency\":1,\"maxTick\":400},\"levels\":[]}";
+            var cat = LevelCatalog.Parse(v1);
+            Assert.IsTrue(cat.RulesMatchEngine(out string mismatch), mismatch);
+        }
+
+        [Test]
         public void NewTileCodesRoundTrip()
         {
             foreach (TileKind k in new[] { TileKind.Spring, TileKind.Overpass, TileKind.Capacitor, TileKind.Portal,

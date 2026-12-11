@@ -388,7 +388,7 @@ namespace DominoSpark.Tests
         [Test]
         public void LevelFileUsesTheEngineRules()
         {
-            Assert.AreEqual(1000, Catalog.Count);
+            Assert.AreEqual(500, Catalog.Count);
             Assert.IsTrue(Catalog.RulesMatchEngine(out string bad), "rule mismatch: " + bad);
         }
 

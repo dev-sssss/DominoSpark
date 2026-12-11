@@ -129,5 +129,44 @@ class JoinRules(unittest.TestCase):
         self.assertEqual(simulate(b).hash, g.log_hash([(i, i, EV_TOPPLE, N) for i in range(5)]))
 
 
+class GeneratedTiers(unittest.TestCase):
+    V2 = {"spring", "overpass", "capacitor", "portal", "prism", "overdrive",
+          "pulse", "turntable", "trifork"}
+
+    @classmethod
+    def setUpClass(cls):
+        import json
+        with open(g.default_out(), encoding="utf-8") as f:
+            data = json.load(f)
+        cls.data = data
+        cls.levels = {l["id"]: l for l in data["levels"]}
+
+    def test_format_version_two_and_500_levels(self):
+        self.assertEqual(self.data["version"], 2)
+        self.assertEqual(sorted(self.levels), list(range(1, 501)))
+
+    def test_grid_tiers(self):
+        for n, l in self.levels.items():
+            if n <= 30:
+                self.assertLessEqual(l["w"] * l["h"], 6 * 10, n)
+                continue
+            want = (7, 12, 3) if n <= 55 else (9, 14, 4) if n <= 80 else (11, 16, 5)
+            self.assertEqual((l["w"], l["h"], len(l["slots"])), want, n)
+            self.assertTrue(self.V2 & set(l["joins"]), n)
+
+    def test_showcase_levels_have_their_mechanics(self):
+        for n, (title, req, splits, fire) in g.SHOWCASE.items():
+            l = self.levels[n]
+            self.assertEqual(l["title"], title)
+            for mech, cnt in req.items():
+                self.assertGreaterEqual(l["joins"].get(mech, 0), cnt, (n, mech))
+
+    def test_every_mechanic_is_used(self):
+        used = set()
+        for l in self.levels.values():
+            used |= set(l["joins"])
+        self.assertTrue(self.V2 <= used, self.V2 - used)
+
+
 if __name__ == "__main__":
     unittest.main()

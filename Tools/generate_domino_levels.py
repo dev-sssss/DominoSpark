@@ -561,11 +561,55 @@ def brute_force(b, tray):
 # --------------------------------------------------------------------------
 # Level generation
 # --------------------------------------------------------------------------
+# Grid tiers (owner decision): 1-30 onboarding, then fixed 7x12 / 9x14 / 11x16
+# boards with a 3 / 4 / 5 piece dock and a growing number of v2 joins.
+TIERS = (
+    # first level, w, h, dock size, (min, max) v2 joins
+    (31, 7, 12, 3, (2, 3)),
+    (56, 9, 14, 4, (3, 4)),
+    (81, 11, 16, 5, (4, 5)),
+)
+
+# Level from which each v2 mechanic may appear in procedural levels.
+MECH_INTRO = {"capacitor": 31, "spring": 35, "trifork": 40, "overpass": 48,
+              "pulse": 58, "portal": 64, "prism": 72, "overdrive": 81,
+              "turntable": 90}
+
+# The 10 showcase milestones (LEVEL_BLUEPRINTS_31_TO_102.json). Corner,
+# splitter and bomb counts map onto corner/T-split dominoes and firecrackers.
+SHOWCASE = {
+    31: ("THE ELBOW TURN", {"capacitor": 1}, 1, 1),
+    35: ("TRIPLE BRANCH SPLIT", {"spring": 1}, 2, 1),
+    42: ("CATAPULT CHASM", {"spring": 2, "capacitor": 1}, 1, 0),
+    48: ("OVERPASS CROSSROADS", {"overpass": 1, "spring": 1}, 2, 1),
+    55: ("SYNCHRONIZED FUSE", {"capacitor": 2}, 2, 1),
+    64: ("WARP PORTAL LEAP", {"portal": 2}, 1, 1),
+    72: ("COLOR SPECTRUM GATE", {"prism": 2, "overpass": 1}, 2, 1),
+    81: ("OVERDRIVE BARRIER", {"overdrive": 2, "spring": 1, "overpass": 1}, 2, 1),
+    90: ("TURNTABLE LOOP-BACK", {"turntable": 2, "capacitor": 1, "overpass": 1}, 2, 1),
+    102: ("GRAND CASCADE MATRIX", {"trifork": 1, "portal": 1, "overpass": 1,
+                                   "overdrive": 1, "prism": 1, "capacitor": 1}, 1, 1),
+}
+
+
+def tier_of(n):
+    t = None
+    for row in TIERS:
+        if n >= row[0]:
+            t = row
+    return t
+
+
 def level_params(n, rng):
     p = {"n": n}
     p["w"] = min(9, 6 + (n > 30) + (n > 150) + (n > 450))
     p["h"] = min(12, 8 + (n > 30) + (n > 100) + (n > 250) + (n > 600))
     p["frac"] = 0.34 + min(0.10, n / 6000.0) + rng.uniform(-0.03, 0.03)
+    tier = tier_of(n)
+    p["tier"] = tier
+    p["required"] = {}
+    p["title"] = None
+    p["extra_mechs"] = 0
 
     if n <= 30:
         gaps = 2
@@ -637,6 +681,25 @@ def level_params(n, rng):
     p["min_splits"] = 1 if (6 <= n <= 10 or gates) else 0
     p["decoy"] = n >= 90 and rng.random() < min(0.65, 0.15 + (n - 90) / 700.0)
     p["spread_gaps"] = n < 400
+    if tier is not None:
+        _, tw, th, dock, (lo, hi) = tier
+        p["w"], p["h"] = tw, th
+        p["frac"] = 0.36 + rng.uniform(-0.03, 0.03)
+        p["gaps"] = dock
+        p["splits"] = max(p["splits"], rng.randint(1, 2 + (tw >= 9)))
+        p["spread_gaps"] = True
+        p["decoy"] = p["decoy"] and dock < 5
+        p["extra_mechs"] = rng.randint(lo, hi)
+        if n in SHOWCASE:
+            title, req, splits, fire = SHOWCASE[n]
+            p["title"] = title
+            p["required"] = dict(req)
+            p["splits"] = max(p["splits"], splits)
+            p["min_splits"] = max(p["min_splits"], splits)
+            p["fire"] = max(p["fire"], fire)
+            p["min_fire"] = max(p["min_fire"], fire)
+            p["extra_mechs"] = 0
+            p["decoy"] = False
     return p
 
 
@@ -967,6 +1030,301 @@ def place_crown(lay):
     return True
 
 
+# --------------------------------------------------------------------------
+# Rules-v2 decorations: rewrite parts of a solved tree into the new joins.
+# Every rewrite is kept only if the full board still clears 100%.
+# --------------------------------------------------------------------------
+STRAIGHT = (5, 10)
+
+
+def _dir_to(w, a, b):
+    for d in range(4):
+        if _neighbor(w, 10 ** 6, a, d) == b:
+            return d
+    return -1
+
+
+def _child(lay, c):
+    """The single child of a straight cell (the side that is not its parent)."""
+    w, h = lay.w, lay.h
+    for d in range(4):
+        if (lay.mask[c] >> d) & 1:
+            nb = _neighbor(w, h, c, d)
+            if nb >= 0 and lay.parent[nb] == c:
+                return nb, d
+    return -1, -1
+
+
+def _is_straight(lay, c):
+    return c >= 0 and lay.kind[c] == DOMINO and lay.mask[c] in STRAIGHT
+
+
+def _straight_run(lay, a, length):
+    """[a, c1 .. c_length] where each step is the straight child; or None."""
+    run = [a]
+    cur = a
+    for _ in range(length):
+        nxt, _d = _child(lay, cur)
+        if nxt < 0 or not _is_straight(lay, nxt):
+            return None
+        run.append(nxt)
+        cur = nxt
+    return run
+
+
+def _snapshot(lay):
+    return (lay.kind[:], lay.mask[:], lay.color[:], bytearray(lay.occ),
+            lay.parent[:], lay.terminals[:])
+
+
+def _restore(lay, snap):
+    (lay.kind, lay.mask, lay.color, lay.occ, lay.parent, lay.terminals) = (
+        snap[0], snap[1], snap[2], snap[3], snap[4], snap[5])
+
+
+def _still_solves(lay):
+    return simulate(Board(lay.w, lay.h, lay.kind, lay.mask, lay.color)).success
+
+
+def _cands(lay, rng, pred):
+    cells = [c for c in range(lay.w * lay.h) if pred(c)]
+    rng.shuffle(cells)
+    return cells
+
+
+def deco_capacitor(rng, lay, a):
+    if not _is_straight(lay, a):
+        return False
+    lay.kind[a] = CAPACITOR
+    return True
+
+
+def deco_spring(rng, lay, a):
+    run = _straight_run(lay, a, 2)
+    if run is None:
+        return False
+    b, d = _child(lay, run[2])
+    if b < 0 or lay.kind[b] in (VOID, EMPTY):
+        return False
+    _, d = _child(lay, a)
+    lay.kind[a], lay.mask[a] = SPRING, 1 << d
+    for c in run[1:]:
+        lay.kind[c], lay.mask[c] = VOID, 0
+    return True
+
+
+def deco_overdrive(rng, lay, a):
+    run = _straight_run(lay, a, rng.randint(2, 4))
+    if run is None:
+        return False
+    b = run[-1]
+    lay.kind[a] = OVERDRIVE
+    lay.kind[b], lay.mask[b] = CRACKED, 0
+    return True
+
+
+def deco_pulse(rng, lay, a):
+    if not _is_straight(lay, a):
+        return False
+    _, d = _child(lay, a)
+    if d < 0:
+        return False
+    w, h = lay.w, lay.h
+    added = 0
+    for side in ((d + 3) % 4, (d + 1) % 4):
+        nb = _neighbor(w, h, a, side)
+        if nb >= 0 and lay.kind[nb] == EMPTY and not lay.occ[nb]:
+            lay.kind[nb], lay.mask[nb], lay.occ[nb] = DOMINO, 1 << OPP[d], 1
+            added += 1
+    if added:
+        lay.kind[a] = PULSE
+    return added > 0
+
+
+def deco_portal(rng, lay, a, pair):
+    run = _straight_run(lay, a, rng.randint(2, 4))
+    if run is None:
+        return False
+    _, d = _child(lay, a)
+    b = run[-1]
+    nxt, _ = _child(lay, b)
+    if nxt < 0:
+        return False
+    lay.kind[a], lay.mask[a], lay.color[a] = PORTAL, 1 << d, pair
+    for c in run[1:-1]:
+        lay.kind[c], lay.mask[c] = VOID, 0
+    lay.kind[b], lay.mask[b], lay.color[b] = PORTAL, 1 << d, pair
+    return True
+
+
+def deco_trifork(rng, lay, a):
+    if lay.kind[a] != DOMINO or popcount(lay.mask[a]) != 3:
+        return False
+    w, h = lay.w, lay.h
+    side = [d for d in range(4) if not (lay.mask[a] >> d) & 1][0]
+    nb = _neighbor(w, h, a, side)
+    if nb < 0 or lay.kind[nb] != EMPTY or lay.occ[nb]:
+        return False
+    for d in range(4):
+        x = _neighbor(w, h, nb, d)
+        if x >= 0 and x != a and lay.occ[x]:
+            return False
+    lay.mask[a] = 0xF
+    lay.kind[nb], lay.occ[nb], lay.parent[nb] = CRYSTAL, 1, a
+    lay.terminals.append(nb)
+    return True
+
+
+def deco_crossing(rng, lay, t, join):
+    """Extend the branch ending at crystal `t` through free floor until it can
+    cross a straight domino at right angles; that domino becomes an overpass
+    or a turntable and a new crystal waits on the far side."""
+    w, h = lay.w, lay.h
+    if lay.kind[t] != CRYSTAL:
+        return False
+    par = lay.parent[t]
+    if par < 0:
+        return False
+    d_in = _dir_to(w, par, t)
+    if d_in < 0 or _neighbor(w, h, par, d_in) != t:
+        return False
+    prev = {t: -1}
+    queue = [t]
+    goal = None
+    while queue and goal is None:
+        cur = queue.pop(0)
+        depth = 0
+        x = cur
+        while prev[x] >= 0:
+            depth += 1
+            x = prev[x]
+        dirs = list(range(4))
+        rng.shuffle(dirs)
+        for s in dirs:
+            c = _neighbor(w, h, cur, s)
+            if c < 0:
+                continue
+            if cur != t and _is_straight(lay, c) and not (lay.mask[c] >> s) & 1 \
+                    and not (lay.mask[c] >> OPP[s]) & 1:
+                r = _neighbor(w, h, c, s)
+                if r >= 0 and lay.kind[r] == EMPTY and not lay.occ[r] and r not in prev:
+                    goal = (cur, s, c, r)
+                    break
+            if depth < 7 and c not in prev and lay.kind[c] == EMPTY and not lay.occ[c]:
+                prev[c] = cur
+                queue.append(c)
+    if goal is None:
+        return False
+    last, s, c, r = goal
+    path = []
+    x = last
+    while x >= 0:
+        path.append(x)
+        x = prev[x]
+    path.reverse()  # t .. last
+    for i, cell in enumerate(path):
+        back = par if i == 0 else path[i - 1]
+        fwd = c if i == len(path) - 1 else path[i + 1]
+        m = (1 << _dir_to(w, cell, back)) | (1 << _dir_to(w, cell, fwd))
+        lay.kind[cell], lay.mask[cell], lay.occ[cell] = DOMINO, m, 1
+        if i > 0:
+            lay.parent[cell] = path[i - 1]
+    if join == OVERPASS:
+        lay.kind[c], lay.mask[c] = OVERPASS, 0xF
+    else:
+        lay.kind[c] = TURNTABLE
+    lay.kind[r], lay.mask[r], lay.occ[r], lay.parent[r] = CRYSTAL, 0, 1, c
+    lay.terminals = [x for x in lay.terminals if x != t] + [r]
+    return True
+
+
+def deco_prism(rng, lay, t, color):
+    """Colour-lock a (non-crown) crystal and put a matching prism upstream."""
+    if lay.kind[t] != CRYSTAL or lay.color[t]:
+        return False
+    cur = lay.parent[t]
+    while cur >= 0 and lay.kind[cur] == DOMINO and popcount(lay.mask[cur]) <= 2:
+        if lay.mask[cur] in STRAIGHT:
+            lay.kind[cur], lay.color[cur] = PRISM, color
+            lay.color[t] = color
+            return True
+        cur = lay.parent[cur]
+    return False
+
+
+PRE_CROWN = ("capacitor", "spring", "overdrive", "pulse", "portal", "trifork",
+             "overpass", "turntable")
+
+
+def _apply_mech(rng, lay, mech, state):
+    """Try one decoration somewhere on the board; True when kept."""
+    w, h = lay.w, lay.h
+    if mech in ("overpass", "turntable"):
+        cells = _cands(lay, rng, lambda c: lay.kind[c] == CRYSTAL)
+    elif mech == "prism":
+        crowns = [c for c in range(w * h) if lay.kind[c] == CROWN]
+        cells = _cands(lay, rng, lambda c: lay.kind[c] == CRYSTAL and c not in crowns)
+    elif mech == "trifork":
+        cells = _cands(lay, rng, lambda c: lay.kind[c] == DOMINO and popcount(lay.mask[c]) == 3)
+    else:
+        cells = _cands(lay, rng, lambda c: _is_straight(lay, c))
+    for a in cells[:24]:
+        snap = _snapshot(lay)
+        if mech == "capacitor":
+            ok = deco_capacitor(rng, lay, a)
+        elif mech == "spring":
+            ok = deco_spring(rng, lay, a)
+        elif mech == "overdrive":
+            ok = deco_overdrive(rng, lay, a)
+        elif mech == "pulse":
+            ok = deco_pulse(rng, lay, a)
+        elif mech == "portal":
+            pair = 1 + sum(1 for c in range(w * h) if lay.kind[c] == PORTAL) // 2
+            ok = pair <= 9 and deco_portal(rng, lay, a, pair)
+        elif mech == "trifork":
+            ok = deco_trifork(rng, lay, a)
+        elif mech == "overpass":
+            ok = deco_crossing(rng, lay, a, OVERPASS)
+        elif mech == "turntable":
+            ok = deco_crossing(rng, lay, a, TURNTABLE)
+        else:
+            state["prism"] = state["prism"] % 3 + 1
+            ok = deco_prism(rng, lay, a, state["prism"])
+        if ok and _still_solves(lay):
+            return True
+        _restore(lay, snap)
+    return False
+
+
+def decorate(rng, lay, p, phase):
+    """phase 'pre' runs before the crown is chosen (timing-changing joins),
+    phase 'post' after it (prisms). Returns False if a required mechanic
+    could not be placed."""
+    n = p["n"]
+    if p["tier"] is None:
+        return True
+    if not hasattr(lay, "mechs"):
+        lay.mechs = Counter()
+        lay.deco_state = {"pair": 0, "prism": 0}
+        want = []
+        for mech, cnt in p["required"].items():
+            want += [(mech, True)] * cnt
+        if p["extra_mechs"]:
+            pool = [m for m, lv in MECH_INTRO.items() if n >= lv]
+            for i in range(p["extra_mechs"]):
+                # The first extra join is mandatory so every tier level has at least one.
+                want.append((rng.choice(pool), i == 0))
+        lay.want = want
+    for mech, required in lay.want:
+        if (mech in PRE_CROWN) != (phase == "pre"):
+            continue
+        if _apply_mech(rng, lay, mech, lay.deco_state):
+            lay.mechs[mech] += 1
+        elif required:
+            return False
+    return True
+
+
 def trim_layout(lay, min_w=5, min_h=6):
     """Crop the board to the bounding box of its contents (keeps a minimum
     size), remapping every stored cell index."""
@@ -1042,8 +1400,12 @@ def gap_candidates(lay, p):
             wgt = 2.6
         elif k == FIRECRACKER and p["fire_gap"] and c not in getattr(lay, "race", ()):
             wgt = 2.0
+        elif k in (SPRING, CAPACITOR, OVERPASS, OVERDRIVE, PULSE, TURNTABLE):
+            wgt = 7.0
         else:
             continue
+        if k == DOMINO and m == 0xF:
+            wgt = 7.0
         out.append([c, wgt])
     # Gaps on the switch side of a gate race make the timing the player's problem.
     for col, x, y in lay.gates:
@@ -1183,6 +1545,7 @@ def carve_and_verify(rng, lay, p):
         "firecrackers": lay.fire,
         "gates": gates,
         "fuseRace": bool(lay.race),
+        "joins": join_counts(board, tray),
         "expect": {"targets": res.targets, "lastTick": res.last_tick,
                    "crownTick": res.crown_tick, "events": len(res.log),
                    "hash": res.hash},
@@ -1198,6 +1561,32 @@ def carve_and_verify(rng, lay, p):
     return level
 
 
+JOIN_NAMES = {SPRING: "spring", OVERPASS: "overpass", CAPACITOR: "capacitor",
+              PORTAL: "portal", PRISM: "prism", OVERDRIVE: "overdrive",
+              PULSE: "pulse", TURNTABLE: "turntable", FIRECRACKER: "bomb",
+              BOOSTER: "booster"}
+
+
+def join_counts(board, tray):
+    """Interactive joins on the solved board (fixed pieces plus the dock)."""
+    out = Counter()
+    cells = [(board.kind[c], board.mask[c]) for c in range(board.w * board.h)]
+    for k, m in cells + list(tray):
+        if k in JOIN_NAMES:
+            out[JOIN_NAMES[k]] += 1
+        elif k == DOMINO:
+            pc = popcount(m)
+            if pc == 4:
+                out["trifork"] += 1
+            elif pc == 3:
+                out["splitter"] += 1
+            elif pc == 2 and m not in STRAIGHT:
+                out["corner"] += 1
+    if out.get("portal"):
+        out["portal"] //= 2  # count linked pairs
+    return dict(sorted(out.items()))
+
+
 def generate_level(n):
     rng = random.Random(BASE_SEED * 1000003 + n)
     for attempt in range(600):
@@ -1209,14 +1598,23 @@ def generate_level(n):
             continue
         if not add_gates(rng, lay, p):
             continue
+        if not decorate(rng, lay, p, "pre"):
+            continue
         if not place_crown(lay):
             continue
-        trim_layout(lay)
+        if not decorate(rng, lay, p, "post"):
+            continue
+        if p["tier"] is None:
+            trim_layout(lay)
         erode_edges(rng, lay)
         for _ in range(8):
             lvl = carve_and_verify(rng, lay, p)
             if lvl is not None:
                 lvl["analysis"]["attempts"] = attempt + 1
+                if p["title"]:
+                    lvl["title"] = p["title"]
+                if getattr(lay, "mechs", None):
+                    lvl["difficulty"] = min(10, lvl["difficulty"] + (sum(lay.mechs.values()) + 1) // 2)
                 return lvl
     raise RuntimeError("could not generate level %d" % n)
 
@@ -1299,7 +1697,7 @@ def rules_dict():
 
 def write_levels(path, levels):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    head = {"format": "domino-spark-levels", "version": 1, "seed": BASE_SEED,
+    head = {"format": "domino-spark-levels", "version": 2, "seed": BASE_SEED,
             "count": len(levels), "rules": rules_dict()}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n")
@@ -1359,7 +1757,7 @@ def render_ascii(lvl, solved=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--count", type=int, default=1000)
+    ap.add_argument("--count", type=int, default=500)
     ap.add_argument("--out", default=default_out())
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--verify", action="store_true",

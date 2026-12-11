@@ -197,6 +197,17 @@ namespace DominoSpark.Gameplay
                 case 21: msg = "Switches drop the lasers of their colour. Reach the switch first!"; break;
                 case 41: msg = "Firecrackers blast stone and push the wave all four ways"; break;
                 case 61: msg = "Race! A firecracker's fuse delays its branch by 3 beats"; break;
+                case 31: msg = "THE ELBOW TURN: capacitors hold the wave for 1.2 s, then fire"; break;
+                case 35: msg = "TRIPLE BRANCH SPLIT: spring ramps leap three tiles ahead"; break;
+                case 42: msg = "CATAPULT CHASM: aim the springs across the gaps"; break;
+                case 48: msg = "OVERPASS CROSSROADS: two waves can cross on an overpass"; break;
+                case 55: msg = "SYNCHRONIZED FUSE: time the branches with capacitors"; break;
+                case 58: msg = "Pulse joins shove the lines on either side"; break;
+                case 64: msg = "WARP PORTAL LEAP: portals send the wave to their twin"; break;
+                case 72: msg = "COLOR SPECTRUM GATE: prisms colour the wave; coloured goals need a match"; break;
+                case 81: msg = "OVERDRIVE BARRIER: overdrive rails smash one cracked stone"; break;
+                case 90: msg = "TURNTABLE LOOP-BACK: turntables let a wave pass, turn, then pass again"; break;
+                case 102: msg = "GRAND CASCADE MATRIX: everything at once!"; break;
             }
             if (msg != null) Hud.Toast(msg, 4f);
         }
