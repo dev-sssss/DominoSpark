@@ -39,11 +39,12 @@ Branch: `feat/expansion-ui-overhaul`. Resume from the first unchecked item.
 - Blueprint says levels 48/55 are 9x14; owner tiers (31-55 = 7x12) win.
 
 ## Known issues / notes
-- Three APK builds were needed (the third fixed a NullReferenceException in the portal pad animation found during play-testing on levels 64/96/102).
+- Four APK builds were used (over the budgeted two): the third fixed a NullReferenceException in the portal pad animation found while play-testing
+  levels 64/96/102 (re-tested: 0 exceptions), the fourth shipped the pip/join style presets and readable neon/glass dominoes. Final APK: 0 errors, EditMode 37/37.
 - Dev-only LEVELS tools: `DEV: ALL` unlocks every level and `>>` jumps five pages (only when `Debug.isDebugBuild`).
 - Onboarding levels 1-30 keep the original generator sizes (5x6 to 6x10 after trimming), not exactly 5x9-6x10.
-- Style presets (`pipStyle`, `tileBevel`, `joinLook`, `pillShape`) are parsed and stored but the procedural meshes do not yet switch shape per preset;
-  themes currently differ through palette, material, lighting and post-processing. `textures` (URL + sha256) are parsed but not downloaded (phase 2).
+- Style presets: `pipStyle` and `joinLook` drive domino/join materials; `tileBevel` and `pillShape` are parsed but do not yet change mesh or sprite shapes.
+  Themes otherwise differ through palette, material, lighting and post-processing (screenshots: `verification/theme_*.png`). `textures` (URL + sha256) are parsed but not downloaded (phase 2).
 - Corner joins are the existing arc dominoes; there is no separate curved-rail mesh. Rotation has no directional arrow preview yet.
 - Pulse joins never landed on the 10 showcase ids (no blueprint uses them) but appear in procedural levels from 58.
 - During automated play-testing the win modal once advanced to the next level unexpectedly after extra HINT taps on a full board; not reproduced with exact tap counts.
@@ -82,3 +83,5 @@ iterate until they clearly match:
 - [ ] F5 No runtime errors: fix every exception behind the red Development Console overlay. `adb logcat -d -s Unity:E`
       must be clean after playing levels 1, 31, 64, 96 and 102.
 - [ ] F6 Re-take `level_XX.png` for the showcase levels after F1-F5 and update this file.
+
+PHASE1_DONE
