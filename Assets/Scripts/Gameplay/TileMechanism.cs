@@ -220,10 +220,10 @@ namespace DominoSpark.Gameplay
             int count = Dirs.PopCount(mask);
             if (count >= 3)
             {
-                kit.Part("HubPad", kit.DiscMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.002f, 0), Quaternion.identity, Vector3.one * 0.55f, false);
+                kit.Part("HubPad", kit.DiscMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.002f, 0), Quaternion.identity, new Vector3(0.6f, 1.6f, 0.6f), false);
                 for (int d = 0; d < 4; d++)
                     if (Dirs.Has(mask, d))
-                        kit.Part("Prong", kit.CubeMesh, kit.JoinGlowMat, Content, SideVec(d) * 0.25f + Vector3.up * 0.02f, Quaternion.LookRotation(SideVec(d), Vector3.up), new Vector3(0.12f, 0.02f, 0.5f), false);
+                        kit.Part("Prong", kit.CubeMesh, kit.JoinGlowMat, Content, SideVec(d) * 0.25f + Vector3.up * 0.05f, Quaternion.LookRotation(SideVec(d), Vector3.up), new Vector3(0.16f, 0.08f, 0.5f), false);
             }
             else if (count == 2 && mask != 5 && mask != 10)
             {
@@ -236,8 +236,8 @@ namespace DominoSpark.Gameplay
                     var from = SideVec(a) * 0.5f - corner;
                     var to = SideVec(b) * 0.5f - corner;
                     var v = Vector3.Slerp(from, to, t);
-                    kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, corner + v * 0.72f + Vector3.up * 0.015f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, v), Vector3.up), new Vector3(0.05f, 0.03f, 0.17f), false);
-                    kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, corner + v * 0.28f + Vector3.up * 0.015f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, v), Vector3.up), new Vector3(0.05f, 0.03f, 0.08f), false);
+                    kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, corner + v * 0.74f + Vector3.up * 0.04f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, v), Vector3.up), new Vector3(0.07f, 0.08f, 0.18f), false);
+                    kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, corner + v * 0.26f + Vector3.up * 0.04f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, v), Vector3.up), new Vector3(0.07f, 0.08f, 0.08f), false);
                 }
             }
         }
@@ -251,8 +251,10 @@ namespace DominoSpark.Gameplay
             var arrow = kit.Part("Arrow", kit.ChevronMesh, kit.ArrowMat, Content, dir * 0.27f + Vector3.up * 0.002f,
                 Quaternion.LookRotation(dir, Vector3.up), Vector3.one, false);
             arrow.name = "IgniteArrow";
-            kit.Part("EmitterBase", kit.PlateMesh, kit.HubMat, Content, dir * -0.32f + SideVec((d + 1) % 4) * 0.3f, Quaternion.identity, Vector3.one * 0.5f);
-            kit.Part("Emitter", kit.GemMesh, kit.StarterMat, Content, dir * -0.32f + SideVec((d + 1) % 4) * 0.3f + Vector3.up * 0.05f, Quaternion.identity, Vector3.one * 0.9f);
+            var em = dir * -0.28f + SideVec((d + 1) % 4) * 0.27f;
+            kit.Part("EmitterBase", kit.PlateMesh, kit.HubMat, Content, em, Quaternion.identity, new Vector3(0.75f, 2.2f, 0.75f));
+            kit.Part("EmitterRing", kit.RingMesh, kit.JoinGlowMat, Content, em + Vector3.up * 0.11f, Quaternion.identity, new Vector3(0.6f, 1f, 0.6f), false);
+            kit.Part("Emitter", kit.GemMesh, kit.StarterMat, Content, em + Vector3.up * 0.11f, Quaternion.identity, new Vector3(1.0f, 1.35f, 1.0f));
         }
 
         private void BuildSwitch(int mask, int color)
@@ -317,7 +319,11 @@ namespace DominoSpark.Gameplay
 
         private void BuildFirecracker()
         {
-            barrel = kit.Part("Barrel", kit.BarrelMesh, kit.BarrelMat, Content, Vector3.zero).transform;
+            var bombRoot = new GameObject("BombRoot").transform;
+            bombRoot.SetParent(Content, false);
+            bombRoot.localScale = Vector3.one * 1.65f;
+            kit.Part("BombBase", kit.PlateMesh, kit.HubMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.6f, 1f, 1.6f));
+            barrel = kit.Part("Barrel", kit.BarrelMesh, kit.BarrelMat, bombRoot, new Vector3(0, 0.05f / 1.65f, 0)).transform;
             kit.Part("BandLow", kit.BandMesh, kit.BandMat, barrel, new Vector3(0, 0.07f, 0));
             kit.Part("BandHigh", kit.BandMesh, kit.BandMat, barrel, new Vector3(0, 0.28f, 0));
             kit.Part("Lid", kit.PlateMesh, kit.BandMat, barrel, new Vector3(0, 0.375f, 0), Quaternion.identity, new Vector3(0.62f, 0.6f, 0.62f));
@@ -338,9 +344,11 @@ namespace DominoSpark.Gameplay
 
         private void BuildCrystal()
         {
-            kit.Part("Pedestal", kit.PlateMesh, kit.HubMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.5f, 2.4f, 1.5f));
+            kit.Part("Pedestal", kit.PlateMesh, kit.HubMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.8f, 2.6f, 1.8f));
+            kit.Part("PedestalTop", kit.PlateMesh, kit.CrystalMat, Content, new Vector3(0, 0.13f, 0), Quaternion.identity, new Vector3(1.45f, 0.8f, 1.45f));
+            kit.Part("GoalRing", kit.RingMesh, kit.GoldMat, Content, new Vector3(0, 0.16f, 0), Quaternion.identity, new Vector3(0.95f, 1.2f, 0.95f));
             var gemMat = Tile.Color > 0 && kit.PolarityMats != null ? kit.PolarityMats[Mathf.Clamp(Tile.Color, 0, 3)] : kit.CrystalMat;
-            gem = kit.Part("Crystal", kit.GemMesh, gemMat, Content, new Vector3(0, 0.36f, 0), Quaternion.identity, Vector3.one * 1.35f).transform;
+            gem = kit.Part("Crystal", kit.GemMesh, gemMat, Content, new Vector3(0, 0.2f, 0), Quaternion.identity, new Vector3(1.75f, 1.6f, 1.75f)).transform;
             gemScale = gem.localScale;
         }
 
@@ -367,10 +375,10 @@ namespace DominoSpark.Gameplay
             int d = Math.Max(0, Dirs.SingleDir(mask));
             var dir = SideVec(d);
             Plinth(kit.HubMat);
-            coil = kit.Part("Spring", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.4f, 2.6f, 2.4f)).transform;
+            coil = kit.Part("Spring", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.9f, 3.2f, 2.9f)).transform;
             var tilt = Quaternion.AngleAxis(-22f, Vector3.Cross(Vector3.up, dir));
-            pad = kit.Part("Ramp", kit.PadMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.5f, 0), tilt, new Vector3(1.5f, 1f, 1.5f)).transform;
-            padBaseY = 0.5f;
+            pad = kit.Part("Ramp", kit.PadMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.6f, 0), tilt, new Vector3(1.75f, 1.4f, 1.75f)).transform;
+            padBaseY = 0.6f;
             kit.Part("Arrow", kit.ChevronMesh, kit.ArrowMat, pad, new Vector3(0, 0.03f, 0.02f), Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.9f, false);
             for (int i = 1; i <= 6; i++)
             {
@@ -378,7 +386,7 @@ namespace DominoSpark.Gameplay
                 var at = dir * (u * 3f * BoardGridManager.CellSize) + Vector3.up * (0.6f + Mathf.Sin(u * Mathf.PI) * 1.2f);
                 kit.Part("ArcDot", kit.SparkMesh, kit.JoinGlowMat, Content, at, Quaternion.identity, Vector3.one * 1.2f, false);
             }
-            var proj = kit.Part("Projectile", kit.DominoMeshes[1], kit.DominoMat, Content, new Vector3(0, 0.53f, 0) - dir * 0.08f,
+            var proj = kit.Part("Projectile", kit.DominoMeshes[1], kit.DominoMat, Content, new Vector3(0, 0.64f, 0) - dir * 0.08f,
                 Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.8f);
             projectile = proj.transform;
             projectileBase = projectile.localPosition;
@@ -392,12 +400,14 @@ namespace DominoSpark.Gameplay
             for (int k = 0; k < 7; k++)
             {
                 float a = Mathf.Lerp(-80f, 80f, k / 6f) * Mathf.Deg2Rad;
-                var pos = new Vector3(Mathf.Sin(a) * 0.44f, Mathf.Cos(a) * 0.5f, 0f);
-                foreach (float z in new[] { -0.3f, 0.3f })
-                    kit.Part("Arch", kit.CubeMesh, kit.JoinMat, Content, pos + new Vector3(0, 0, z), Quaternion.Euler(0, 0, -a * Mathf.Rad2Deg), new Vector3(0.14f, 0.06f, 0.06f));
+                var pos = new Vector3(Mathf.Sin(a) * 0.46f, Mathf.Cos(a) * 0.6f, 0f);
+                foreach (float z in new[] { -0.32f, 0.32f })
+                    kit.Part("Arch", kit.CubeMesh, kit.JoinMat, Content, pos + new Vector3(0, 0, z), Quaternion.Euler(0, 0, -a * Mathf.Rad2Deg), new Vector3(0.16f, 0.09f, 0.09f));
             }
-            kit.Part("Deck", kit.CubeMesh, kit.GlassMat, Content, new Vector3(0f, 0.5f, 0f), Quaternion.identity, new Vector3(0.5f, 0.04f, 0.62f), false);
-            kit.Part("DeckGlow", kit.CubeMesh, kit.JoinGlowMat, Content, new Vector3(0f, 0.53f, 0f), Quaternion.identity, new Vector3(0.5f, 0.01f, 0.08f), false);
+            kit.Part("Deck", kit.CubeMesh, kit.GlassMat, Content, new Vector3(0f, 0.6f, 0f), Quaternion.identity, new Vector3(0.6f, 0.05f, 0.66f), false);
+            kit.Part("DeckGlow", kit.CubeMesh, kit.JoinGlowMat, Content, new Vector3(0f, 0.635f, 0f), Quaternion.identity, new Vector3(0.6f, 0.01f, 0.1f), false);
+            foreach (float z in new[] { -0.32f, 0.32f })
+                kit.Part("Handrail", kit.CubeMesh, kit.JoinMat, Content, new Vector3(0f, 0.74f, z), Quaternion.identity, new Vector3(0.62f, 0.05f, 0.05f));
             for (int s2 = 1; s2 < 4; s2 += 2) Chevrons(s2, kit.ArrowMat, 0.3f, 1);
             for (int s2 = 0; s2 < 4; s2 += 2) Chevrons(s2, kit.JoinGlowMat, 0.3f, 1);
         }
@@ -405,17 +415,21 @@ namespace DominoSpark.Gameplay
         private void BuildCapacitor(int mask)
         {
             Plinth(kit.HubMat);
-            coil = kit.Part("Coil", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(1.8f, 2.2f, 1.8f)).transform;
-            kit.Part("Dome", kit.GemMesh, kit.GlassMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.0f, 1.3f, 2.0f), false);
-            ring = kit.Part("ChargeRing", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, Vector3.one * 1.25f, false).transform;
+            coil = kit.Part("Coil", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.2f, 3.0f, 2.2f)).transform;
+            kit.Part("Dome", kit.GemMesh, kit.GlassMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.4f, 1.8f, 2.4f), false);
+            kit.Part("DomeBase", kit.RingMesh, kit.JoinMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, new Vector3(1.3f, 1.6f, 1.3f));
+            ring = kit.Part("ChargeRing", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.1f, 0), Quaternion.identity, Vector3.one * 1.3f, false).transform;
             for (int d = 0; d < 4; d++) if (Dirs.Has(mask, d)) Chevrons(d, kit.ArrowMat, 0.34f, 1);
         }
 
         private void BuildPortal(int mask)
         {
             int d = Math.Max(0, Dirs.SingleDir(mask));
-            pad = kit.Part("Vortex", kit.DiscMesh, kit.PortalMat, Content, Vector3.zero, Quaternion.identity, Vector3.one * 1.15f).transform;
-            ring = kit.Part("Swirl", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.08f, 0), Quaternion.identity, Vector3.one * 1.0f, false).transform;
+            Plinth(kit.HubMat, 0.9f);
+            kit.Part("PortalRim", kit.RingMesh, kit.JoinMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, new Vector3(1.3f, 1.8f, 1.3f));
+            pad = kit.Part("Vortex", kit.DiscMesh, kit.PortalMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, new Vector3(1.1f, 1.2f, 1.1f)).transform;
+            ring = kit.Part("Swirl", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.15f, 0), Quaternion.identity, Vector3.one * 1.0f, false).transform;
+            kit.Part("SwirlInner", kit.RingMesh, kit.JoinGlowMat, ring, new Vector3(0, 0.03f, 0), Quaternion.Euler(0, 40f, 0), Vector3.one * 0.55f, false);
             for (int k = 0; k < 6; k++)
             {
                 float a = k * 60f * Mathf.Deg2Rad;
@@ -438,14 +452,19 @@ namespace DominoSpark.Gameplay
             int a = Dirs.Has(mask, 0) ? 0 : 1;
             var along = SideVec(a);
             var across = SideVec((a + 1) % 4);
-            kit.Part("Bed", kit.CubeMesh, kit.HubMat, Content, new Vector3(0, 0.03f, 0), Quaternion.LookRotation(along, Vector3.up), new Vector3(0.7f, 0.06f, 0.96f));
+            kit.Part("Bed", kit.CubeMesh, kit.HubMat, Content, new Vector3(0, 0.05f, 0), Quaternion.LookRotation(along, Vector3.up), new Vector3(0.72f, 0.1f, 0.96f));
             for (int side = -1; side <= 1; side += 2)
-                kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, across * (side * 0.3f) + Vector3.up * 0.09f,
-                    Quaternion.LookRotation(along, Vector3.up), new Vector3(0.08f, 0.1f, 0.98f));
+            {
+                kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, across * (side * 0.3f) + Vector3.up * 0.2f,
+                    Quaternion.LookRotation(along, Vector3.up), new Vector3(0.1f, 0.12f, 0.98f));
+                foreach (float e in new[] { -0.4f, 0.4f })
+                    kit.Part("Post", kit.CubeMesh, kit.JoinMat, Content, across * (side * 0.3f) + along * e + Vector3.up * 0.15f,
+                        Quaternion.identity, new Vector3(0.13f, 0.3f, 0.13f));
+            }
             // Lightning zig-zag down the middle.
             for (int i = 0; i < 4; i++)
-                kit.Part("Bolt", kit.CubeMesh, kit.JoinAccentMat, Content, along * (-0.3f + i * 0.2f) + across * (i % 2 == 0 ? -0.06f : 0.06f) + Vector3.up * 0.08f,
-                    Quaternion.LookRotation(along, Vector3.up) * Quaternion.Euler(0, i % 2 == 0 ? 35f : -35f, 0), new Vector3(0.05f, 0.03f, 0.26f), false);
+                kit.Part("Bolt", kit.CubeMesh, kit.JoinAccentMat, Content, along * (-0.3f + i * 0.2f) + across * (i % 2 == 0 ? -0.06f : 0.06f) + Vector3.up * 0.2f,
+                    Quaternion.LookRotation(along, Vector3.up) * Quaternion.Euler(0, i % 2 == 0 ? 35f : -35f, 0), new Vector3(0.07f, 0.05f, 0.28f), false);
             Chevrons(a, kit.ArrowMat, 0.2f, 1);
             Chevrons(Dirs.Opp[a], kit.ArrowMat, 0.2f, 1);
         }
@@ -461,7 +480,7 @@ namespace DominoSpark.Gameplay
         private void BuildPulse(int mask)
         {
             Plinth(kit.HubMat, 0.6f);
-            kit.Part("Core", kit.GemMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(1.0f, 0.8f, 1.0f));
+            kit.Part("Core", kit.GemMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(1.5f, 1.3f, 1.5f));
             ring = kit.Part("Shockwave", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, Vector3.one * 1.3f, false).transform;
             kit.Part("Shockwave2", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.1f, 0), Quaternion.identity, Vector3.one * 0.85f, false);
             int a = Dirs.Has(mask, 0) ? 0 : 1;
@@ -472,16 +491,17 @@ namespace DominoSpark.Gameplay
 
         private void BuildTurntable(int mask)
         {
-            plate = kit.Part("Dial", kit.DiscMesh, kit.JoinMat, Content, Vector3.zero, Quaternion.identity, Vector3.one * 1.2f).transform;
+            plate = kit.Part("Dial", kit.DiscMesh, kit.JoinMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.2f, 2.6f, 1.2f)).transform;
             for (int k = 0; k < 12; k++)
             {
                 float ang = k * 30f;
                 var dir = Quaternion.Euler(0, ang, 0) * Vector3.forward;
-                kit.Part("Tooth", kit.CubeMesh, kit.JoinMat, plate, dir * 0.47f + Vector3.up * 0.03f, Quaternion.Euler(0, ang, 0), new Vector3(0.08f, 0.06f, 0.08f));
+                kit.Part("Tooth", kit.CubeMesh, kit.JoinMat, plate, dir * 0.47f + Vector3.up * 0.03f, Quaternion.Euler(0, ang, 0), new Vector3(0.1f, 0.05f, 0.1f));
             }
-            ring = kit.Part("CyanRing", kit.RingMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, Vector3.one * 0.9f, false).transform;
+            ring = kit.Part("CyanRing", kit.RingMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.16f, 0), Quaternion.identity, new Vector3(0.9f, 1.5f, 0.9f), false).transform;
             int a = Dirs.Has(mask, 0) ? 0 : 1;
-            kit.Part("Bar", kit.CubeMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.1f, 0), Quaternion.LookRotation(SideVec(a), Vector3.up), new Vector3(0.1f, 0.04f, 0.7f), false);
+            kit.Part("Bar", kit.CubeMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.2f, 0), Quaternion.LookRotation(SideVec(a), Vector3.up), new Vector3(0.12f, 0.06f, 0.7f), false);
+            kit.Part("Knob", kit.GemMesh, kit.JoinMat, Content, new Vector3(0, 0.2f, 0), Quaternion.identity, new Vector3(0.9f, 0.5f, 0.9f));
             Chevrons(a, kit.ArrowMat, 0.36f, 1);
             Chevrons(Dirs.Opp[a], kit.ArrowMat, 0.36f, 1);
         }
@@ -530,8 +550,20 @@ namespace DominoSpark.Gameplay
         private int LocalSide(int worldSide) => ((worldSide - RotationSteps) % 4 + 4) % 4;
         private Vector3 LocalVec(int worldSide) => SideVec(LocalSide(worldSide));
 
+        // Build-time scales of the animated parts, so resets and animations keep each model's size.
+        private Vector3 plateBase = Vector3.one, padBase = Vector3.one, coilBase = Vector3.one, ringBase = Vector3.one;
+        private bool basesCaptured;
+
         public void ResetState()
         {
+            if (!basesCaptured)
+            {
+                basesCaptured = true;
+                if (plate != null) plateBase = plate.localScale;
+                if (pad != null) padBase = pad.localScale;
+                if (coil != null) coilBase = coil.localScale;
+                if (ring != null) ringBase = ring.localScale;
+            }
             IsCleared = false;
             unreached = false;
             plateAt = padAt = launchAt = landAt = litAt = detonateAt = shatterAt = gateOpenAt = blockedAt = crownAt = float.MaxValue;
@@ -563,10 +595,10 @@ namespace DominoSpark.Gameplay
             if (crownOrnament != null) { crownOrnament.localPosition = new Vector3(0, 0.74f, 0); crownOrnament.localScale = Vector3.one; }
             for (int i = 0; i < lasers.Count; i++) lasers[i].localScale = new Vector3(0.025f, 0.11f, 0.8f);
             foreach (var py in pylons) py.localPosition = new Vector3(py.localPosition.x, 0f, py.localPosition.z);
-            if (plate != null) plate.localScale = Vector3.one;
-            if (pad != null) pad.localScale = Vector3.one;
-            if (coil != null) coil.localScale = Vector3.one;
-            if (ring != null) ring.localScale = Vector3.one * 0.62f;
+            if (plate != null) plate.localScale = plateBase;
+            if (pad != null) pad.localScale = padBase;
+            if (coil != null) coil.localScale = coilBase;
+            if (ring != null) ring.localScale = ringBase;
             if (failRing != null) failRing.gameObject.SetActive(false);
         }
 
@@ -810,9 +842,9 @@ namespace DominoSpark.Gameplay
             if (plate != null)
             {
                 float press = now >= plateAt ? Mathf.Clamp01((now - plateAt) / (tick * 0.5f)) : 0f;
-                plate.localScale = new Vector3(1f, 1f - 0.6f * press, 1f);
+                plate.localScale = Vector3.Scale(plateBase, new Vector3(1f, 1f - 0.6f * press, 1f));
                 if (ring != null)
-                    ring.localScale = Vector3.one * (0.62f + (press > 0f ? Mathf.Sin(Mathf.Clamp01((now - plateAt) / 0.35f) * Mathf.PI) * 0.35f : 0f));
+                    ring.localScale = ringBase * (1f + (press > 0f ? Mathf.Sin(Mathf.Clamp01((now - plateAt) / 0.35f) * Mathf.PI) * 0.56f : 0f));
             }
             if (lasers.Count > 0)
             {
@@ -833,7 +865,7 @@ namespace DominoSpark.Gameplay
                 float u = now >= padAt ? (now - padAt) / tick : -1f;
                 float squash = u < 0f ? 0f : u < 0.3f ? u / 0.3f : Mathf.Max(0f, 1f - (u - 0.3f) * 3f);
                 float snap = u >= 0.3f && u < 0.7f ? Mathf.Sin((u - 0.3f) / 0.4f * Mathf.PI) : 0f;
-                coil.localScale = new Vector3(1f, 1f - 0.5f * squash + 0.4f * snap, 1f);
+                coil.localScale = Vector3.Scale(coilBase, new Vector3(1f, 1f - 0.5f * squash + 0.4f * snap, 1f));
                 pad.localPosition = new Vector3(0, padBaseY - 0.08f * squash + 0.07f * snap, 0);
             }
             else if (pad != null && ring != null)

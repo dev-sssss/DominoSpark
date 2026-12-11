@@ -164,6 +164,9 @@ namespace DominoSpark.EditorTools
             t.Unlit = SaveMaterial("DS_Unlit", MaterialKit.Unlit(null));
             t.Additive = SaveMaterial("DS_Additive", MaterialKit.Additive(null));
             t.Particle = SaveMaterial("DS_Particle", MaterialKit.Particle(null));
+            var glass = MaterialKit.Lit(null, true);
+            MaterialKit.SetTransparent(glass, true);
+            t.LitTransparent = SaveMaterial("DS_LitTransparent", glass);
             return t;
         }
 

@@ -87,6 +87,7 @@ namespace DominoSpark.Gameplay
                 fixedMechs[c] = mech;
             }
             slotPieces = new TileMechanism[Board.SlotCells.Length];
+            BuildPortalTethers();
 
             // Invisible ground for cosmetic stone debris (tiles themselves use trigger colliders).
             var ground = new GameObject("DebrisGround").AddComponent<BoxCollider>();
@@ -98,6 +99,30 @@ namespace DominoSpark.Gameplay
             // Include the rounded frame so it never touches the screen edge.
             var b = new Bounds(new Vector3(0f, 0.2f, 0f), new Vector3(halfW * 2f + 0.9f, 0.9f, halfH * 2f + 0.6f));
             WorldBounds = b;
+        }
+
+        /// <summary>Paired portals (same colour) get an arcing dotted particle tether between them.</summary>
+        private void BuildPortalTethers()
+        {
+            for (int a = 0; a < Board.CellCount; a++)
+            {
+                if (Board.Tiles[a].Kind != TileKind.Portal) continue;
+                for (int b = a + 1; b < Board.CellCount; b++)
+                {
+                    if (Board.Tiles[b].Kind != TileKind.Portal || Board.Tiles[b].Color != Board.Tiles[a].Color) continue;
+                    Vector3 pa = CellToWorld(a), pb = CellToWorld(b);
+                    float len = Vector3.Distance(pa, pb);
+                    int dots = Mathf.Max(3, Mathf.RoundToInt(len / (0.32f * CellSize)));
+                    for (int i = 1; i < dots; i++)
+                    {
+                        float u = i / (float)dots;
+                        var at = Vector3.Lerp(pa, pb, u) + Vector3.up * (0.25f + Mathf.Sin(u * Mathf.PI) * Mathf.Min(1.2f, len * 0.18f));
+                        Builder.Part("PortalTether", Builder.SparkMesh, Builder.PortalTetherMat, root, at, Quaternion.identity,
+                            Vector3.one * (1.1f + 0.5f * Mathf.Sin(u * Mathf.PI)), false);
+                    }
+                    break;
+                }
+            }
         }
 
         public void Clear()

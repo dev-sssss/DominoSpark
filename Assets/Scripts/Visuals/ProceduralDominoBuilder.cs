@@ -19,9 +19,9 @@ namespace DominoSpark.Visuals
     public static class DominoGeometry
     {
         public const float Cell = 1f;
-        public const float DominoHeight = 0.46f;
-        public const float DominoWidth = 0.30f;
-        public const float DominoThickness = 0.085f;
+        public const float DominoHeight = 0.56f;
+        public const float DominoWidth = 0.36f;
+        public const float DominoThickness = 0.1f;
         public const float TileHeight = 0.24f;
         public const float SpokeOffset = 0.335f;
         public const float TableDepth = -1.25f;
@@ -556,6 +556,22 @@ namespace DominoSpark.Visuals
             m.renderQueue = (int)RenderQueue.Transparent;
         }
 
+        /// <summary>Switches a URP Lit material between opaque and alpha-blended (glass) surfaces.</summary>
+        public static void SetTransparent(Material m, bool on)
+        {
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", on ? 1f : 0f);
+            if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
+            if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", on ? (float)BlendMode.SrcAlpha : (float)BlendMode.One);
+            if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", on ? (float)BlendMode.OneMinusSrcAlpha : (float)BlendMode.Zero);
+            if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", 1f);
+            if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", on ? (float)BlendMode.OneMinusSrcAlpha : (float)BlendMode.Zero);
+            if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 1f);
+            m.SetOverrideTag("RenderType", on ? "Transparent" : "Opaque");
+            if (on) m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); else m.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.renderQueue = on ? (int)RenderQueue.Transparent - 10 : -1;
+        }
+
         public static void SetLit(Material m, Color color, float metallic, float smoothness, Color emission,
             Texture baseMap = null, Texture emissionMap = null)
         {
@@ -602,6 +618,8 @@ namespace DominoSpark.Visuals
         public Material Unlit;
         public Material Additive;
         public Material Particle;
+        /// <summary>Alpha-blended Lit with emission, so the glass variant ships in builds.</summary>
+        public Material LitTransparent;
     }
 
     // ------------------------------------------------------------------
@@ -632,7 +650,7 @@ namespace DominoSpark.Visuals
             ShelfMat, ParticleMat, TrailMat, SparkMat, FailMat, CharredMat;
         public Material[] GateMats, LaserMats;
         // Rules-v2 joins, board frame and polarity, all driven by the active ThemeDefinition.
-        public Material JoinMat, JoinAccentMat, JoinGlowMat, FrameMat, PortalMat, GlassMat, FloorGlassAMat, FloorGlassBMat;
+        public Material JoinMat, JoinAccentMat, JoinGlowMat, FrameMat, PortalMat, GlassMat, FloorGlassAMat, FloorGlassBMat, PortalTetherMat;
         public Material[] PolarityMats;
         public ThemeDefinition Theme { get; private set; }
         public Mesh RingMesh, DiscMesh;
@@ -744,6 +762,7 @@ namespace DominoSpark.Visuals
             FrameMat = MaterialKit.Lit(t.Lit, false);
             PortalMat = MaterialKit.Lit(t.LitEmissive, true);
             GlassMat = MaterialKit.Additive(t.Additive);
+            PortalTetherMat = MaterialKit.Additive(t.Additive);
             FloorGlassAMat = MaterialKit.Additive(t.Additive);
             FloorGlassBMat = MaterialKit.Additive(t.Additive);
             PolarityMats = new Material[4];
@@ -829,6 +848,17 @@ namespace DominoSpark.Visuals
             MaterialKit.SetUnlit(FloorGlassBMat, new Color(tb.r, tb.g, tb.b, 0.42f));
             var portal = theme.C(p.polarityMagenta);
             MaterialKit.SetLit(PortalMat, portal, 0.3f, 0.9f, portal * 1.2f);
+            MaterialKit.SetUnlit(PortalTetherMat, new Color(portal.r, portal.g, portal.b, 0.85f));
+            // Glass preset: frosted see-through dominoes with an iridescent pastel sheen.
+            bool glass = theme.style.joinLook == "chrome_glass";
+            MaterialKit.SetTransparent(DominoMat, glass);
+            if (glass)
+            {
+                var body = theme.C(p.dominoBody);
+                var sheen = Color.Lerp(theme.C(p.polarityCyan), theme.C(p.polarityMagenta), 0.5f);
+                MaterialKit.SetLit(DominoMat, new Color(body.r, body.g, body.b, Mathf.Lerp(1f, 0.25f, m.transparency * 1.4f)),
+                    0.6f, 0.97f, sheen * 0.22f);
+            }
             MaterialKit.SetUnlit(GlassMat, new Color(1f, 1f, 1f, 0.18f + m.transparency * 0.3f));
             var pol = theme.PolarityColors;
             for (int i = 0; i < PolarityMats.Length; i++)
@@ -902,13 +932,39 @@ namespace DominoSpark.Visuals
                 var mat = t.Kind == TileKind.Slot ? SlotFloorMat : MaterialForFloor(x, y);
                 if (t.Kind != TileKind.Slot && Theme != null && Theme.style.tileBevel == "glass")
                     mat = ((x + y) & 1) == 0 ? FloorGlassAMat : FloorGlassBMat;
-                Part("Floor", FloorMesh, mat, root, pos, Quaternion.identity, Vector3.one, false);
+                Part("Floor", FloorMeshFor(t.Kind == TileKind.Slot), mat, root, pos, Quaternion.identity, Vector3.one, false);
                 if (t.Kind == TileKind.Slot)
                 {
                     var marker = Part("SlotGlow", SlotFrameMesh, SlotGlowMat, root, pos + Vector3.up * 0.003f, Quaternion.identity, Vector3.one, false);
                     slotMarkers?.Add(marker.transform);
                 }
             }
+            if (Theme != null && Theme.style.tileBevel == "sharp") BuildGridLines(board, root, cellToWorld);
+        }
+
+        // Tile bevel preset: soft = plump candy pillows with visible gaps, sharp = crisp
+        // near-flush slabs (neon draws glowing grid lines on the seams), glass = default slab.
+        private Mesh floorSoftMesh, floorSharpMesh;
+
+        private Mesh FloorMeshFor(bool slot)
+        {
+            string bevel = Theme != null ? Theme.style.tileBevel : "soft";
+            if (slot || bevel == "glass") return FloorMesh;
+            float h = DominoGeometry.TileHeight;
+            if (bevel == "sharp")
+                return floorSharpMesh != null ? floorSharpMesh : floorSharpMesh = MeshKit.BeveledBox(new Vector3(0.97f, h, 0.97f), 0.012f, 1, new Vector3(0, -h * 0.5f, 0), -1, "FloorSharp");
+            return floorSoftMesh != null ? floorSoftMesh : floorSoftMesh = MeshKit.BeveledBox(new Vector3(0.92f, h, 0.92f), 0.1f, 3, new Vector3(0, -h * 0.5f, 0), -1, "FloorSoft");
+        }
+
+        /// <summary>Glowing seams between tiles, in both directions, for the neon look.</summary>
+        private void BuildGridLines(Board board, Transform root, Func<int, Vector3> cellToWorld)
+        {
+            var origin = cellToWorld(board.Cell(0, 0)) - new Vector3(0.5f, 0f, 0.5f);
+            float w = board.Width, d = board.Height;
+            for (int x = 0; x <= board.Width; x++)
+                Part("GridLine", CubeMesh, JoinGlowMat, root, origin + new Vector3(x, 0.004f, d * 0.5f), Quaternion.identity, new Vector3(0.035f, 0.004f, d), false);
+            for (int y = 0; y <= board.Height; y++)
+                Part("GridLine", CubeMesh, JoinGlowMat, root, origin + new Vector3(w * 0.5f, 0.004f, y), Quaternion.identity, new Vector3(w, 0.004f, 0.035f), false);
         }
 
         public GameObject BuildTable(Transform root, Vector3 centre, float size)
@@ -918,9 +974,9 @@ namespace DominoSpark.Visuals
             return table;
         }
 
-        public GameObject BuildShelf(Transform root, Vector3 centre, float width)
+        public GameObject BuildShelf(Transform root, Vector3 centre, float width, float depth = 1.25f)
         {
-            var mesh = MeshKit.BeveledBox(new Vector3(width, 0.18f, 1.25f), 0.06f, 2, new Vector3(0, -0.09f, 0), -1, "Shelf");
+            var mesh = MeshKit.BeveledBox(new Vector3(width, 0.18f, depth), 0.08f, 3, new Vector3(0, -0.09f, 0), -1, "Shelf");
             return Part("TrayShelf", mesh, ShelfMat, root, centre, Quaternion.identity, Vector3.one, false);
         }
     }

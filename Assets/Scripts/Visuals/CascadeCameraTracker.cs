@@ -21,7 +21,7 @@ namespace DominoSpark.Visuals
         public enum Mode { Build, Follow, Celebrate, Focus }
 
         [Header("Angle")]
-        public float Pitch = 54f;
+        public float Pitch = 50f;
         public float Yaw = 0f;
         public float Distance = 30f;
 

@@ -612,6 +612,10 @@ namespace DominoSpark.UI
             var from = UiPalette.Snapshot();
             UiPalette.Apply(theme);
             UiTheming.Remap(transform, from, UiPalette.Snapshot());
+            UiTheming.ApplyStyle(transform, theme != null ? theme.style.pillShape : "rounded",
+                theme != null && theme.style.joinLook == "chrome_glass",
+                theme != null && theme.style.joinLook == "neon_tube",
+                theme != null ? theme.C(theme.palette.joinAccent) : Color.white);
             if (shopPanel != null && shopPanel.gameObject.activeSelf) RefreshShop();
         }
 

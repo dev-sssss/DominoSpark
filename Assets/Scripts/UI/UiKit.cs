@@ -4,6 +4,7 @@
 // the layout holds from small phones to tablets.
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -51,6 +52,9 @@ namespace DominoSpark.UI
         public int Role = -1;
     }
 
+    /// <summary>Remembers a panel's opaque alpha so glass styling can be undone.</summary>
+    public sealed class UiGlassMark : MonoBehaviour { public float Alpha = 1f; }
+
     public static class UiTheming
     {
         /// <summary>
@@ -68,6 +72,36 @@ namespace DominoSpark.UI
                 if (tag == null) g.gameObject.AddComponent<UiThemeRole>().Role = role;
                 var c = to[role];
                 g.color = new Color(c.r, c.g, c.b, g.color.a);
+            }
+        }
+
+        /// <summary>
+        /// Applies the theme's UI style presets to every rounded panel and button under root:
+        /// swaps the pill shape sprite, and for glass themes makes panels frosted (translucent
+        /// with a bright hairline edge) or for neon themes gives them a glowing outline.
+        /// </summary>
+        public static void ApplyStyle(Transform root, string pillShape, bool glass, bool neon, Color edge)
+        {
+            UiKit.PillShape = pillShape;
+            var sprite = UiKit.RoundedFor(pillShape);
+            foreach (var img in root.GetComponentsInChildren<Image>(true))
+            {
+                if (!UiKit.IsRounded(img.sprite)) continue;
+                img.sprite = sprite;
+                var mark = img.GetComponent<UiGlassMark>();
+                if (mark == null)
+                {
+                    if (img.color.a < 0.9f || img.rectTransform.rect.width < 24f) continue;
+                    mark = img.gameObject.AddComponent<UiGlassMark>();
+                    mark.Alpha = img.color.a;
+                }
+                var outline = img.GetComponent<Outline>();
+                if (outline == null) outline = img.gameObject.AddComponent<Outline>();
+                outline.enabled = glass || neon;
+                outline.effectColor = glass ? new Color(1f, 1f, 1f, 0.75f) : new Color(edge.r, edge.g, edge.b, 0.85f);
+                outline.effectDistance = glass ? new Vector2(2f, -2f) : new Vector2(3f, -3f);
+                var c = img.color;
+                img.color = new Color(c.r, c.g, c.b, glass ? mark.Alpha * 0.78f : mark.Alpha);
             }
         }
 
@@ -112,29 +146,41 @@ namespace DominoSpark.UI
             return t;
         }
 
-        public static Sprite Rounded
+        /// <summary>Active UI pill shape preset from the theme: rounded | capsule | squircle.</summary>
+        public static string PillShape = "rounded";
+        private static readonly Dictionary<string, Sprite> roundedByShape = new Dictionary<string, Sprite>();
+
+        public static bool IsRounded(Sprite s) => s != null && roundedByShape.ContainsValue(s);
+
+        /// <summary>Nine-sliced rounded rectangle in the active pill shape.</summary>
+        public static Sprite Rounded => RoundedFor(PillShape);
+
+        public static Sprite RoundedFor(string shape)
         {
-            get
-            {
-                if (rounded != null) return rounded;
-                const int size = 96, radius = 40;
-                var tex = NewTex(size, size);
-                var px = new Color32[size * size];
-                for (int y = 0; y < size; y++)
-                    for (int x = 0; x < size; x++)
-                    {
-                        float cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
-                        float cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
-                        float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
-                        byte a = (byte)(Mathf.Clamp01(radius - d + 0.5f) * 255f);
-                        px[y * size + x] = new Color32(255, 255, 255, a);
-                    }
-                tex.SetPixels32(px);
-                tex.Apply(false, true);
-                rounded = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                    SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
-                return rounded;
-            }
+            shape = shape == "capsule" || shape == "squircle" ? shape : "rounded";
+            if (roundedByShape.TryGetValue(shape, out rounded) && rounded != null) return rounded;
+            // Capsule: fully round ends; squircle: tighter corners with a superellipse falloff.
+            int radius = shape == "capsule" ? 47 : shape == "squircle" ? 30 : 40;
+            float power = shape == "squircle" ? 4f : 2f;
+            const int size = 96;
+            var tex = NewTex(size, size);
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
+                    float cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    float dx = Mathf.Abs(x + 0.5f - cx), dy = Mathf.Abs(y + 0.5f - cy);
+                    float d = Mathf.Pow(Mathf.Pow(dx, power) + Mathf.Pow(dy, power), 1f / power);
+                    byte a = (byte)(Mathf.Clamp01(radius - d + 0.5f) * 255f);
+                    px[y * size + x] = new Color32(255, 255, 255, a);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            rounded = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+            roundedByShape[shape] = rounded;
+            return rounded;
         }
 
         public static Sprite Circle

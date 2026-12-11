@@ -92,8 +92,23 @@ namespace DominoSpark.Gameplay
             HapticsService.Enabled = Progress.Data.HapticsOn;
             if (Sound != null) Sound.Muted = !Progress.Data.SoundOn;
             Hud.SetCoins(Progress.Data.Coins, false);
+            int startLevel = Progress.Data.CurrentLevel;
+            if (Debug.isDebugBuild) ReadDevArgs(ref startLevel);
             ApplyTheme();
-            StartLevel(Mathf.Clamp(Progress.Data.CurrentLevel, 1, Catalog.Count));
+            StartLevel(Mathf.Clamp(startLevel, 1, Catalog.Count));
+        }
+
+        // Development builds only: `-dslevel N` and `-dstheme id` (on Android via
+        // `am start ... -e unity "-dslevel 96 -dstheme neon_electro_pop"`) jump straight
+        // to a level and theme for screenshot verification.
+        private void ReadDevArgs(ref int level)
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++)
+            {
+                if (args[i] == "-dslevel" && int.TryParse(args[i + 1], out int n)) level = n;
+                else if (args[i] == "-dstheme") Progress.Data.SelectedTheme = args[i + 1];
+            }
         }
 
         private void WireHud()
