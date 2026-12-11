@@ -44,3 +44,9 @@ write it down in `_design_spec/PROGRESS.md`, and keep going.
    known issues. Update it and commit after each meaningful step, so a fresh session can resume if this one
    runs out of turns or budget.
 3. Verify by building, not by assuming. Prefer fixing root causes over workarounds.
+
+## Completion markers
+- Never write `PHASE1_DONE` or `PHASE2_DONE` while `_design_spec/PROGRESS.md` contains any unchecked `- [ ]` item. Before
+  writing a marker, run `grep -n -- '- \[ \]' _design_spec/PROGRESS.md` and confirm that it prints nothing.
+- Owner feedback items (F1-F6) are checked off only after a new emulator screenshot shows the fix. Reference that
+  screenshot's path next to the tick.

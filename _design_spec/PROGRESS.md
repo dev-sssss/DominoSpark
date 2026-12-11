@@ -50,7 +50,7 @@ Branch: `feat/expansion-ui-overhaul`. Resume from the first unchecked item.
 - During automated play-testing the win modal once advanced to the next level unexpectedly after extra HINT taps on a full board; not reproduced with exact tap counts.
 - Large stones/cracked stones look blocky next to the candy style; candidates for a visual polish pass.
 
-## OWNER FEEDBACK (12:35 UTC, Dec 11). Must be fixed before `PHASE1_DONE` may be written
+## OWNER FEEDBACK (12:35 UTC, Dec 11; reopened 07:58 UTC: the previous session wrote PHASE1_DONE without doing F1-F6. Themes now differ, but F1-F3 are still clearly missing in level_96/102 and theme_*.png). Must be fixed before `PHASE1_DONE` may be written
 The owner played the build and says: "I don't see any variety of obstacles or any theme changes." Verification
 screenshots (`level_31/64/72/81/96/102.png`) confirm it: every join and obstacle reads as a small blob or a plain domino,
 the tray shows dominoes, all three themes look the same, and a red on-screen Development Console error overlay is
@@ -84,4 +84,3 @@ iterate until they clearly match:
       must be clean after playing levels 1, 31, 64, 96 and 102.
 - [ ] F6 Re-take `level_XX.png` for the showcase levels after F1-F5 and update this file.
 
-PHASE1_DONE
