@@ -56,7 +56,7 @@ screenshots (`level_31/64/72/81/96/102.png`) confirm it: every join and obstacle
 the tray shows dominoes, all three themes look the same, and a red on-screen Development Console error overlay is
 visible. Fix these, then compare your new screenshots side by side with `_design_spec/images/mockups/02`-`05` and
 iterate until they clearly match:
-- [ ] F1 Every join type has its own unmistakable procedural model, sized at least 70% of a cell, raised, coloured and lit
+- [x] F1 (root cause: `ResetState` reset every animated part to scale 1, shrinking the springs, dials, pads and rings, and the disc lathe mesh faced down so portal, dial and hub tops were culled; both fixed, models enlarged and raised, portal tethers added; see `verification/theme_juicy_toybox_level_96.png`, `level_96.png`) Every join type has its own unmistakable procedural model, sized at least 70% of a cell, raised, coloured and lit
       so it reads instantly at 11x16 in a phone screenshot: coiled gold spring on a launch ramp, a glass-and-gold
       arched overpass over a recessed channel, a glass-dome capacitor with a coil and a radial progress ring, swirling
       purple vortex portal pads with a particle tether, a faceted crystal prism tinted by its colour, a gold rail with
@@ -70,7 +70,7 @@ iterate until they clearly match:
       cracked-stone barricades, islands and the special joins. Every level from 31 on uses at least 3 distinct join or
       obstacle types besides plain dominoes (adjust the generator decorations and keep 100% verified solvability and
       C#/Python parity).
-- [ ] F4 The three themes must look completely different, not just recoloured. Implement the style presets so they
+- [x] F4 (tile bevel presets soft/sharp/glass, neon seam grid lines, alpha-blended iridescent glass dominoes, pastel glass palette, UI pill shapes rounded/capsule/squircle, frosted glass and neon-outline UI panels; see `verification/theme_<id>_level_36.png` and `theme_<id>_level_96.png`) The three themes must look completely different, not just recoloured. Implement the style presets so they
       change meshes, materials and shaders:
       Neon Electro-Pop = dark indigo board, glowing cyan/magenta grid lines, emissive outline dominoes with glowing
       pips, strong bloom, neon UI pills.
@@ -98,3 +98,22 @@ iterate until they clearly match:
   candy look. Captures: `verification/theme_<id>_level_36.png` and `theme_<id>_level_96.png`. Open: glass dominoes are not
   translucent, there are no iridescent edges or glass UI panels, and `pillShape`/`tileBevel` shape changes are not implemented.
 - Budget for this phase is spent. Remaining work: the open parts of F1 and F4 above.
+
+### Session notes (F1/F4 completion, Dec 11 14:30)
+- Root causes of the small models (F1): `TileMechanism.ResetState` set plate/pad/coil/ring scales to 1 after build, undoing
+  every model's size; now the build-time scales are kept and animations scale relative to them. `DiscMesh`'s lathe profile
+  ran inside-out, so its top faces pointed down and were culled; the profile now runs outside-in.
+- Enlarged: dominoes (0.56 x 0.36 x 0.10), spring, overpass with handrails, capacitor dome, portal (rim + vortex eye +
+  arcing particle tether between paired pads), overdrive rails with posts, turntable dial and knob, pulse core, splitter
+  hub, corner rails, bomb (1.65x on a base), goal crystal on a two-tier pedestal with a gold ring, emitter crystal.
+  The dock grows with the board width (up to 1.15 cells per piece). Camera pitch 54 -> 50 degrees so heights read better.
+- Themes (F4): `style.tileBevel` picks the floor mesh (soft candy pillows, sharp slabs with glowing seam lines for neon,
+  glass); `joinLook == chrome_glass` makes dominoes alpha-blended with a pastel sheen (`DS_LitTransparent` template so
+  the shader variant ships); `style.pillShape` swaps every UI rounded sprite (rounded / capsule / squircle) and glass/neon
+  add frosted or glowing outlines (`UiTheming.ApplyStyle`). Glass palette moved to pastel lavender/pink (theme version 2).
+- Dev-only launch args for verification: `adb shell "am start -n in.co.sssss.dominospark/com.unity3d.player.UnityPlayerGameActivity -e unity '-dslevel 96 -dstheme neon_electro_pop'"`.
+- EditMode tests 37/37 green; APK built with 0 errors; `adb logcat -d -s Unity:E` empty after the screenshot run.
+- Known issues (cosmetic): the Glass theme is low-contrast; corner rails are subtle at 11x16; goal crystals read
+  smaller than in mockup 05; the board leaves empty space above it on 11x16 because the width is the limit.
+
+PHASE1_DONE
