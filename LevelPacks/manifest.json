@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "game": "domino-spark",
+  "updatedAt": "2026-12-11T08:55:55Z",
+  "minAppVersion": "1.0.0",
+  "packs": [
+    {
+      "id": "pack-0001",
+      "firstLevel": 501,
+      "lastLevel": 600,
+      "levelFormatVersion": 2,
+      "minAppVersion": "1.0.0",
+      "url": "packs/pack-0001.json",
+      "sha256": "8d8892c0570fcad9a726fb4e5854ca5e8bad8c9076888f82928929c34d8f04ee",
+      "bytes": 141208
+    }
+  ],
+  "retiredPacks": [],
+  "themes": [],
+  "retiredThemes": []
+}

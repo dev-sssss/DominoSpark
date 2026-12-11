@@ -828,6 +828,9 @@ namespace DominoSpark.Visuals
         {
             Theme = theme;
             ApplyTheme(set, env);
+            // Downloaded themes may replace the procedural table gradient with a verified image.
+            if (theme != null && theme.BackgroundTexture != null && TableMat != null)
+                MaterialKit.SetUnlit(TableMat, Color.white, theme.BackgroundTexture);
             if (theme == null || JoinMat == null) return;
             var p = theme.palette;
             var m = theme.material;

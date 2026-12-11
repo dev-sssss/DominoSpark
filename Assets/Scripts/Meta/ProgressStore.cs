@@ -21,6 +21,8 @@ namespace DominoSpark.Meta
         public string SelectedEnvironment = BoardEnvironment.GoldenTerrace.Id;
         // Added with the theme picker; older saves load it as empty -> default theme.
         public string SelectedTheme = ThemeLibrary.DefaultId;
+        // Added with over-the-air themes: paid themes bought with coins.
+        public List<string> OwnedThemes = new List<string>();
         public bool SoundOn = true;
         public bool HapticsOn = true;
         public int TotalCascades;
@@ -53,6 +55,7 @@ namespace DominoSpark.Meta
         {
             var d = Data;
             if (d.Stars == null) d.Stars = new List<int>();
+            if (d.OwnedThemes == null) d.OwnedThemes = new List<string>();
             if (d.OwnedSets == null || d.OwnedSets.Count == 0) d.OwnedSets = new List<string> { DominoSet.IvoryGold.Id };
             if (d.OwnedEnvironments == null || d.OwnedEnvironments.Count == 0)
                 d.OwnedEnvironments = new List<string> { BoardEnvironment.GoldenTerrace.Id };
@@ -111,6 +114,30 @@ namespace DominoSpark.Meta
             if (stars == 3) Data.PerfectClears++;
             Save();
             return first;
+        }
+
+        /// <summary>
+        /// Called when downloaded levels extend the catalogue: a player who had cleared
+        /// the old last level gets the first new one unlocked.
+        /// </summary>
+        public bool ExtendUnlocks(int levelCount)
+        {
+            int before = Data.HighestUnlocked;
+            while (Data.HighestUnlocked < levelCount && IsCleared(Data.HighestUnlocked)) Data.HighestUnlocked++;
+            if (Data.HighestUnlocked == before) return false;
+            Save();
+            return true;
+        }
+
+        public bool Owns(ThemeDefinition t) => t != null && (t.IsFree || Data.OwnedThemes.Contains(t.id));
+
+        public bool TryBuy(ThemeDefinition t)
+        {
+            if (Owns(t)) return true;
+            if (!TrySpend(t.price)) return false;
+            Data.OwnedThemes.Add(t.id);
+            Save();
+            return true;
         }
 
         public bool Owns(DominoSet s) => Data.OwnedSets.Contains(s.Id);

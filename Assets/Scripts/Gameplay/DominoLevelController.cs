@@ -7,6 +7,7 @@
 using System;
 using DominoSpark.Audio;
 using DominoSpark.Meta;
+using DominoSpark.Meta.Remote;
 using DominoSpark.Simulation;
 using DominoSpark.UI;
 using DominoSpark.Visuals;
@@ -46,6 +47,7 @@ namespace DominoSpark.Gameplay
         public ProgressStore Progress { get; private set; }
         public IAdService Ads { get; set; }
         public CascadeResult LastResult { get; private set; }
+        public RemoteContentManager Remote { get; private set; }
 
         private readonly ChainReactionEngine engine = new ChainReactionEngine();
         private int ignitions, adBridges, lastCoins;
@@ -84,6 +86,15 @@ namespace DominoSpark.Gameplay
             if (!Catalog.RulesMatchEngine(out string mismatch))
                 Debug.LogError("Domino Spark: level file was generated with different cascade rules: " + mismatch);
 
+            // Over-the-air content already on disk joins the bundle before the first level loads.
+            Remote = RemoteContentManager.Create(transform);
+            int remoteLevels = LevelCatalogMerge.Merge(Catalog, Remote.LoadInstalledLevels());
+            if (remoteLevels > 0) Debug.Log($"Domino Spark: {remoteLevels} downloaded levels merged (catalogue now {Catalog.Count})");
+            Progress.ExtendUnlocks(Catalog.Count);
+            Remote.RegisterInstalledThemes();
+            Remote.LevelsAdded += OnRemoteLevelsAdded;
+            Remote.ThemesChanged += OnRemoteThemesChanged;
+
             if (Hud == null) Hud = DominoHUD.Create(transform);
             WireHud();
             Tray.PlacementsChanged += UpdateBuildUi;
@@ -96,6 +107,30 @@ namespace DominoSpark.Gameplay
             if (Debug.isDebugBuild) ReadDevArgs(ref startLevel);
             ApplyTheme();
             StartLevel(Mathf.Clamp(startLevel, 1, Catalog.Count));
+            Remote.RequestCheck("start");
+        }
+
+        private void OnRemoteLevelsAdded(System.Collections.Generic.List<LevelDefinition> levels)
+        {
+            int before = Catalog.Count;
+            int added = LevelCatalogMerge.Merge(Catalog, levels);
+            if (added == 0) return;
+            Progress.ExtendUnlocks(Catalog.Count);
+            Debug.Log($"Domino Spark: {added} new levels available ({before + 1}-{Catalog.Count})");
+            if (Hud != null) Hud.Toast($"{added} NEW LEVELS!  {before + 1}-{Catalog.Count}", 3f);
+        }
+
+        private void OnRemoteThemesChanged(RemoteCheckResult r)
+        {
+            // A retired or broken active theme falls back to Juicy Toybox via ThemeLibrary.Resolve.
+            if (ThemeLibrary.Find(Progress.Data.SelectedTheme) == null)
+            {
+                Progress.Data.SelectedTheme = ThemeLibrary.DefaultId;
+                Progress.Save();
+            }
+            ApplyTheme();
+            Hud.RefreshShop();
+            if (r.NewThemes.Count > 0 && Hud != null) Hud.Toast($"NEW THEME: {r.NewThemes[0].Theme.name.ToUpperInvariant()}", 3f);
         }
 
         // Development builds only: `-dslevel N` and `-dstheme id` (on Android via
@@ -196,6 +231,7 @@ namespace DominoSpark.Gameplay
             Hud.SetLevel(Level.Id, Progress.StarsFor(Level.Id));
             Hud.SetMode(HudMode.Build);
             State = LevelState.Building;
+            if (Remote != null && Catalog.Count - Level.Id <= RemoteLevelConfig.LookaheadLevels) Remote.RequestCheck("near last level");
             UpdateBuildUi();
             ShowIntroToast();
         }
@@ -454,10 +490,21 @@ namespace DominoSpark.Gameplay
             Hud.RefreshShop();
         }
 
-        /// <summary>Picks a theme from the THEMES picker: all themes are free and switch instantly.</summary>
+        /// <summary>Picks a theme from the THEMES picker: free themes switch instantly, paid ones are bought with coins.</summary>
         public void ChooseTheme(ThemeDefinition theme)
         {
             if (theme == null) return;
+            if (!Progress.Owns(theme))
+            {
+                if (!Progress.TryBuy(theme))
+                {
+                    Hud.Toast($"You need {theme.price - Progress.Data.Coins:N0} more coins", 2f);
+                    if (Sound != null) Sound.Thud();
+                    return;
+                }
+                Hud.Toast($"Unlocked {theme.name}!", 2f);
+                if (Sound != null) Sound.Coin();
+            }
             Progress.Data.SelectedTheme = theme.id;
             // The theme supplies its own dominoes and board; shop skins can still override afterwards.
             Progress.Data.SelectedSet = DominoSet.IvoryGold.Id;

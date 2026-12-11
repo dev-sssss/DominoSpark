@@ -541,14 +541,14 @@ namespace DominoSpark.UI
         {
             if (shopStore == null || shopList == null) return;
             UiKit.Clear(shopList);
-            Header(shopList, "THEMES  (FREE)");
+            Header(shopList, "THEMES");
             string activeTheme = string.IsNullOrEmpty(shopStore.Data.SelectedTheme) ? ThemeLibrary.DefaultId : shopStore.Data.SelectedTheme;
             foreach (var t in ThemeLibrary.All)
             {
                 var theme = t;
                 bool themeOn = activeTheme == theme.id && shopStore.Data.SelectedSet == DominoSet.IvoryGold.Id &&
                                shopStore.Data.SelectedEnvironment == BoardEnvironment.GoldenTerrace.Id;
-                ThemeRow(shopList, theme, themeOn, () => ThemeChosen?.Invoke(theme));
+                ThemeRow(shopList, theme, themeOn, shopStore.Owns(theme), () => ThemeChosen?.Invoke(theme));
             }
             Header(shopList, "DOMINO SETS");
             foreach (var s in DominoSet.All)
@@ -576,7 +576,7 @@ namespace DominoSpark.UI
         }
 
         /// <summary>A theme with a live mini preview: backdrop, checker tiles, a domino and the accents.</summary>
-        private void ThemeRow(Transform list, ThemeDefinition theme, bool selected, Action onTap)
+        private void ThemeRow(Transform list, ThemeDefinition theme, bool selected, bool owned, Action onTap)
         {
             var p = theme.palette;
             var row = UiKit.Image("Theme_" + theme.id, list, UiKit.Rounded, Color.white);
@@ -599,9 +599,10 @@ namespace DominoSpark.UI
             var emit = UiKit.Image("Emitter", preview.rectTransform, UiKit.Circle, theme.C(p.emitterA));
             emit.rectTransform.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, -16), new Vector2(24, 24));
 
-            var label = UiKit.Text("Name", row.rectTransform, theme.name, 38, UiPalette.Ink, TextAnchor.MiddleLeft);
+            var label = UiKit.Text("Name", row.rectTransform, theme.IsRemote ? theme.name + "\n<size=24>NEW  |  DOWNLOADED</size>" : theme.name, 38, UiPalette.Ink, TextAnchor.MiddleLeft);
             label.rectTransform.Stretch(232, 250, 10, 10);
-            var btn = UiKit.Button("Action", row.rectTransform, selected ? "ACTIVE" : "USE", 34, selected ? UiPalette.Grey : UiPalette.Mint, UiPalette.Ink, () => onTap());
+            string action = selected ? "ACTIVE" : owned ? "USE" : theme.price.ToString("N0");
+            var btn = UiKit.Button("Action", row.rectTransform, action, 34, selected ? UiPalette.Grey : owned ? UiPalette.Mint : UiPalette.Sun, UiPalette.Ink, () => onTap());
             btn.Rect.Anchor(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-16, 0), new Vector2(220, 86));
             btn.Button.interactable = !selected;
         }

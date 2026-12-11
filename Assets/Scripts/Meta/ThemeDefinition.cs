@@ -122,6 +122,11 @@ namespace DominoSpark.Meta
         public string[] particleColors = new string[0];
         public ThemeTexture[] textures = new ThemeTexture[0];
 
+        /// <summary>Optional downloaded backdrop (texture slot "background"); never serialized.</summary>
+        [NonSerialized] public Texture2D BackgroundTexture;
+        /// <summary>True for themes downloaded over the air.</summary>
+        [NonSerialized] public bool IsRemote;
+
         public bool IsFree => price <= 0;
 
         public static Color Hex(string hex, Color fallback)
@@ -199,6 +204,7 @@ namespace DominoSpark.Meta
         public const string ResourceFolder = "Themes";
 
         private static readonly List<ThemeDefinition> themes = new List<ThemeDefinition>();
+        private static readonly HashSet<string> builtIn = new HashSet<string>();
         private static bool loaded;
 
         public static ThemeDefinition Active { get; private set; }
@@ -219,7 +225,41 @@ namespace DominoSpark.Meta
                 catch (Exception e) { Debug.LogWarning($"Domino Spark: skipping theme '{asset.name}': {e.Message}"); }
             }
             if (Find(DefaultId) == null) themes.Insert(0, new ThemeDefinition { id = DefaultId, name = "Juicy Toybox" });
-            themes.Sort((a, b) => a.id == DefaultId ? -1 : b.id == DefaultId ? 1 : string.CompareOrdinal(a.id, b.id));
+            foreach (var t in themes) builtIn.Add(t.id);
+            SortThemes();
+        }
+
+        // Juicy Toybox first, then the other built-ins, then downloaded themes.
+        private static void SortThemes() =>
+            themes.Sort((a, b) => a.id == DefaultId ? -1 : b.id == DefaultId ? 1 :
+                a.IsRemote != b.IsRemote ? (a.IsRemote ? 1 : -1) : string.CompareOrdinal(a.id, b.id));
+
+        public static bool IsBuiltIn(string id)
+        {
+            EnsureLoaded();
+            return builtIn.Contains(id);
+        }
+
+        /// <summary>Adds a validated downloaded theme (never replaces a built-in one).</summary>
+        public static bool RegisterRemote(ThemeDefinition t)
+        {
+            EnsureLoaded();
+            if (t == null || builtIn.Contains(t.id)) return false;
+            t.IsRemote = true;
+            int i = themes.FindIndex(x => x.id == t.id);
+            if (i < 0) themes.Add(t);
+            else if (t.version >= themes[i].version) themes[i] = t;
+            else return false;
+            SortThemes();
+            return true;
+        }
+
+        /// <summary>Removes a downloaded theme (retired); built-ins cannot be removed.</summary>
+        public static bool Unregister(string id)
+        {
+            EnsureLoaded();
+            if (builtIn.Contains(id)) return false;
+            return themes.RemoveAll(x => x.id == id) > 0;
         }
 
         /// <summary>Adds or replaces (when newer) a theme from its JSON document.</summary>

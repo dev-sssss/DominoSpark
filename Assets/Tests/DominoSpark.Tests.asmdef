@@ -3,6 +3,7 @@
     "rootNamespace": "DominoSpark.Tests",
     "references": [
         "DominoSpark.Simulation",
+        "DominoSpark.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

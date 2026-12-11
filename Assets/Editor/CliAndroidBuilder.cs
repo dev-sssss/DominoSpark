@@ -50,6 +50,11 @@ public static class CliAndroidBuilder
             string output = Path.Combine("Build", "Android", projectFolder + ".apk");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
 
+            // Over-the-air levels and themes need the network. Plain http is allowed only in
+            // Development builds (local test servers); release builds are https-only.
+            PlayerSettings.Android.forceInternetPermission = true;
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
+
             Debug.Log($"[CliAndroidBuilder] Building {output} with scenes: {string.Join(", ", scenes)}");
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
