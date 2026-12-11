@@ -63,6 +63,7 @@ namespace DominoSpark.Gameplay
         private readonly List<Transform> pylons = new List<Transform>();
         private Transform plate, ring, pad, coil, projectile, barrel, fuseSpark, stone, gem, crownOrnament, failRing, lockBadge;
         private Vector3 projectileBase;
+        private float padBaseY = 0.23f;
         private Quaternion projectileRot;
         private Vector3 fuseTop, fuseBottom;
 
@@ -319,9 +320,10 @@ namespace DominoSpark.Gameplay
             int d = Math.Max(0, Dirs.SingleDir(mask));
             var dir = SideVec(d);
             kit.Part("SpringBase", kit.PlateMesh, kit.JoinMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.5f, 1f, 1.5f));
-            coil = kit.Part("Spring", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.05f, 0), Quaternion.identity, new Vector3(1.3f, 1.5f, 1.3f)).transform;
+            coil = kit.Part("Spring", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.05f, 0)).transform;
             var tilt = Quaternion.AngleAxis(-18f, Vector3.Cross(Vector3.up, dir));
             pad = kit.Part("Ramp", kit.PadMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.3f, 0), tilt, Vector3.one).transform;
+            padBaseY = 0.3f;
             kit.Part("Arrow", kit.ChevronMesh, kit.ArrowMat, pad, new Vector3(0, 0.026f, 0.02f), Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.8f, false);
             // Dotted landing arc preview, three cells ahead.
             for (int i = 1; i <= 5; i++)
@@ -755,13 +757,18 @@ namespace DominoSpark.Gameplay
                 foreach (var py in pylons)
                     py.localPosition = new Vector3(py.localPosition.x, -0.16f * open, py.localPosition.z);
             }
-            if (pad != null)
+            if (pad != null && coil != null && projectile != null)
             {
                 float u = now >= padAt ? (now - padAt) / tick : -1f;
                 float squash = u < 0f ? 0f : u < 0.3f ? u / 0.3f : Mathf.Max(0f, 1f - (u - 0.3f) * 3f);
                 float snap = u >= 0.3f && u < 0.7f ? Mathf.Sin((u - 0.3f) / 0.4f * Mathf.PI) : 0f;
                 coil.localScale = new Vector3(1f, 1f - 0.5f * squash + 0.4f * snap, 1f);
-                pad.localPosition = new Vector3(0, 0.23f - 0.08f * squash + 0.07f * snap, 0);
+                pad.localPosition = new Vector3(0, padBaseY - 0.08f * squash + 0.07f * snap, 0);
+            }
+            else if (pad != null && ring != null)
+            {
+                // Portal vortex: a slow swirl.
+                ring.localRotation = Quaternion.Euler(0f, Time.time * 90f + seed * 40f, 0f);
             }
             if (projectile != null && now >= launchAt)
             {

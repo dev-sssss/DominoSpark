@@ -190,8 +190,8 @@ namespace DominoSpark.Gameplay
             string msg = null;
             switch (Level.Id)
             {
-                case 1: msg = "Drag the bridges from the tray onto the glowing slots"; break;
-                case 2: msg = "Tap a bridge to rotate it"; break;
+                case 1: msg = "Drag the joins from the dock onto the glowing slots, or tap one then tap a slot"; break;
+                case 2: msg = "Tap a placed join to rotate it"; break;
                 case 6: msg = "T-splits send the wave down two paths at once"; break;
                 case 11: msg = "Boosters launch the wave over a chasm"; break;
                 case 21: msg = "Switches drop the lasers of their colour. Reach the switch first!"; break;
