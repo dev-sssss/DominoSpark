@@ -139,7 +139,7 @@ namespace DominoSpark.Simulation
     {
         public const int NoSlotNeeded = -1;
 
-        private const int Codes = 16;
+        private const int Codes = 128; // low 4 bits: base code; bits 4-6: wave flags
         private const int CodeDetonate = 4;
         private const int CodeIgnite = 5;
         private const int CodeEdge = 8;
@@ -147,6 +147,7 @@ namespace DominoSpark.Simulation
         private Tile[] tiles = new Tile[0];
         private byte[] cleared = new byte[0];
         private byte[] lit = new byte[0];
+        private byte[] passes = new byte[0];
         private readonly IntMinHeap heap = new IntMinHeap(64);
         private readonly HashSet<int> queued = new HashSet<int>();
         private readonly Dictionary<int, int> sourceOf = new Dictionary<int, int>();
@@ -183,10 +184,12 @@ namespace DominoSpark.Simulation
                 tiles = new Tile[n];
                 cleared = new byte[n];
                 lit = new byte[n];
+                passes = new byte[n];
             }
             Array.Copy(b.Tiles, tiles, n);
             Array.Clear(cleared, 0, n);
             Array.Clear(lit, 0, n);
+            Array.Clear(passes, 0, n);
             r.Reset();
 
             var slots = b.SlotCells;
@@ -225,15 +228,18 @@ namespace DominoSpark.Simulation
                 }
                 int c = rem / Codes;
                 int code = rem - c * Codes;
+                int f = code >> 4;
+                code &= 15;
                 int src;
                 if (!sourceOf.TryGetValue(key, out src)) src = -1;
 
                 if (code < 4)
                 {
                     int d = code;
-                    if (cleared[c] != 0 || lit[c] != 0) continue;
                     var tile = tiles[c];
                     var k = tile.Kind;
+                    // Overpass and turntable track their own passes.
+                    if (k != TileKind.Overpass && k != TileKind.Turntable && (cleared[c] != 0 || lit[c] != 0)) continue;
                     if (k == TileKind.Slot)
                         return b.SlotIndexOf(c);
                     if (k == TileKind.Empty || k == TileKind.Void)
@@ -263,9 +269,108 @@ namespace DominoSpark.Simulation
                             Log(log, t, c, CascadeEventKind.Topple, d, src);
                             if (k == TileKind.Switch && t < r.SwitchTicks[tile.Color])
                                 r.SwitchTicks[tile.Color] = t;
+                            EmitOuts(b, stride, t + CascadeRules.DominoDelay, c, m & ~(1 << entry), f);
+                            break;
+                        }
+                        case TileKind.Capacitor:
+                        case TileKind.Prism:
+                        case TileKind.Overdrive:
+                        case TileKind.Pulse:
+                        {
+                            int m = tile.Mask;
+                            if (((m >> entry) & 1) == 0)
+                            {
+                                Log(log, t, c, CascadeEventKind.DeadEnd, d, src);
+                                break;
+                            }
+                            cleared[c] = 1;
+                            Log(log, t, c, CascadeEventKind.Topple, d, src);
                             int outs = m & ~(1 << entry);
-                            for (int o = 0; o < 4; o++)
-                                if (((outs >> o) & 1) != 0) Emit(b, stride, t + CascadeRules.DominoDelay, c, o, 1);
+                            if (k == TileKind.Capacitor)
+                                EmitOuts(b, stride, t + CascadeRules.CapacitorDelay, c, outs, f);
+                            else if (k == TileKind.Prism)
+                                EmitOuts(b, stride, t + CascadeRules.DominoDelay, c, outs, (f & ~CascadeRules.FlagPolarity) | tile.Color);
+                            else if (k == TileKind.Overdrive)
+                                EmitOuts(b, stride, t + CascadeRules.DominoDelay, c, outs, f | CascadeRules.FlagOverdrive);
+                            else
+                            {
+                                EmitOuts(b, stride, t + CascadeRules.DominoDelay, c, outs, f);
+                                // Shockwave: the cells either side are pushed in the wave's direction.
+                                int s0 = (d + 3) % 4, s1 = (d + 1) % 4;
+                                for (int si = 0; si < 2; si++)
+                                {
+                                    int nb = b.Neighbor(c, si == 0 ? s0 : s1);
+                                    if (nb < 0) continue;
+                                    Push((t + CascadeRules.DominoDelay) * stride + nb * Codes + (f << 4) + d, c);
+                                }
+                            }
+                            break;
+                        }
+                        case TileKind.Overpass:
+                        {
+                            int bit = 1 << (d & 1);
+                            if ((passes[c] & bit) != 0) break;
+                            passes[c] |= (byte)bit;
+                            cleared[c] = 1;
+                            Log(log, t, c, CascadeEventKind.Topple, d, src);
+                            Emit(b, stride, t + CascadeRules.DominoDelay, c, d, 1, f);
+                            break;
+                        }
+                        case TileKind.Turntable:
+                        {
+                            if (passes[c] >= 2) break;
+                            int m = tile.Mask;
+                            if (((m >> entry) & 1) == 0)
+                            {
+                                Log(log, t, c, CascadeEventKind.DeadEnd, d, src);
+                                break;
+                            }
+                            passes[c]++;
+                            cleared[c] = 1;
+                            Log(log, t, c, CascadeEventKind.Topple, d, src);
+                            Emit(b, stride, t + CascadeRules.DominoDelay, c, d, 1, f);
+                            tiles[c] = new Tile(k, Dirs.RotateCW(m), tile.Color);
+                            break;
+                        }
+                        case TileKind.Portal:
+                        {
+                            cleared[c] = 1;
+                            Log(log, t, c, CascadeEventKind.Topple, d, src);
+                            int p = -1;
+                            for (int q = 0; q < n; q++)
+                                if (q != c && tiles[q].Kind == TileKind.Portal && tiles[q].Color == tile.Color) { p = q; break; }
+                            if (p >= 0 && cleared[p] == 0)
+                            {
+                                cleared[p] = 1;
+                                int exit = Dirs.SingleDir(tiles[p].Mask);
+                                Log(log, t, p, CascadeEventKind.Topple, exit, c);
+                                Emit(b, stride, t + CascadeRules.WarpDelay, p, exit, 1, f);
+                            }
+                            break;
+                        }
+                        case TileKind.Cracked:
+                            if ((f & CascadeRules.FlagOverdrive) != 0)
+                            {
+                                cleared[c] = 1;
+                                Log(log, t, c, CascadeEventKind.Shatter, d, src);
+                                Emit(b, stride, t + CascadeRules.DominoDelay, c, d, 1, f & ~CascadeRules.FlagOverdrive);
+                            }
+                            else
+                            {
+                                Log(log, t, c, CascadeEventKind.StoneBlock, d, src);
+                            }
+                            break;
+                        case TileKind.Spring:
+                        {
+                            int launch = Dirs.SingleDir(tile.Mask);
+                            if (d != launch)
+                            {
+                                Log(log, t, c, CascadeEventKind.DeadEnd, d, src);
+                                break;
+                            }
+                            cleared[c] = 1;
+                            Log(log, t, c, CascadeEventKind.Topple, d, src);
+                            Emit(b, stride, t + CascadeRules.SpringDelay, c, launch, CascadeRules.SpringDist, f);
                             break;
                         }
                         case TileKind.Booster:
@@ -278,7 +383,7 @@ namespace DominoSpark.Simulation
                             }
                             cleared[c] = 1;
                             Log(log, t, c, CascadeEventKind.Topple, d, src);
-                            Emit(b, stride, t + CascadeRules.BoosterDelay, c, launch, 2);
+                            Emit(b, stride, t + CascadeRules.BoosterDelay, c, launch, 2, f);
                             break;
                         }
                         case TileKind.Firecracker:
@@ -297,6 +402,11 @@ namespace DominoSpark.Simulation
                             Log(log, t, c, CascadeEventKind.StoneBlock, d, src);
                             break;
                         case TileKind.Crystal:
+                            if (tile.Color != 0 && tile.Color != (f & CascadeRules.FlagPolarity))
+                            {
+                                Log(log, t, c, CascadeEventKind.Blocked, d, src);
+                                break;
+                            }
                             cleared[c] = 1;
                             Log(log, t, c, CascadeEventKind.Shatter, d, src);
                             break;
@@ -327,7 +437,7 @@ namespace DominoSpark.Simulation
                             if (xx < 0 || xx >= w) continue;
                             int nb = yy * w + xx;
                             var nk = tiles[nb].Kind;
-                            if ((nk == TileKind.Stone || nk == TileKind.Crystal) && cleared[nb] == 0)
+                            if ((nk == TileKind.Stone || nk == TileKind.Crystal || nk == TileKind.Cracked) && cleared[nb] == 0)
                             {
                                 cleared[nb] = 1;
                                 Log(log, t, nb, CascadeEventKind.Shatter, -1, c);
@@ -366,18 +476,29 @@ namespace DominoSpark.Simulation
             return NoSlotNeeded;
         }
 
-        private void Emit(Board b, int stride, int t, int c, int d, int dist)
+        private void Emit(Board b, int stride, int t, int c, int d, int dist, int f = 0)
         {
             int w = b.Width;
             int x = c % w + Dirs.DX[d] * dist;
             int y = c / w + Dirs.DY[d] * dist;
             int key = (x >= 0 && x < w && y >= 0 && y < b.Height)
-                ? t * stride + (y * w + x) * Codes + d
-                : t * stride + c * Codes + CodeEdge + d;
+                ? t * stride + (y * w + x) * Codes + (f << 4) + d
+                : t * stride + c * Codes + (f << 4) + CodeEdge + d;
+            Push(key, c);
+        }
+
+        private void EmitOuts(Board b, int stride, int t, int c, int outs, int f)
+        {
+            for (int o = 0; o < 4; o++)
+                if (((outs >> o) & 1) != 0) Emit(b, stride, t, c, o, 1, f);
+        }
+
+        private void Push(int key, int source)
+        {
             if (queued.Add(key))
             {
                 heap.Push(key);
-                sourceOf[key] = c;
+                sourceOf[key] = source;
             }
         }
 

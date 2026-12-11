@@ -78,11 +78,21 @@ namespace DominoSpark.Simulation
         Crystal = 9,     // objective crystal: shatters when struck
         Crown = 10,      // the golden crown domino: the cascade's finale
         Slot = 11,       // empty bridge slot for a tray piece
+        // Rules v2 joins (level format version 2)
+        Spring = 12,     // spring ramp: launches the wave 3 cells forward
+        Overpass = 13,   // crossover: two perpendicular waves pass independently
+        Capacitor = 14,  // delay: absorbs the wave and discharges 9 ticks later
+        Portal = 15,     // warp pad: paired by Color, the partner fires its exit side
+        Prism = 16,      // sets the wave polarity to Color (1 cyan, 2 coral, 3 magenta)
+        Overdrive = 17,  // charges the wave so it smashes one cracked stone
+        Cracked = 18,    // cracked stone: only an overdrive wave or a blast clears it
+        Pulse = 19,      // shockwave: also shoves the parallel lines left and right
+        Turntable = 20,  // dual-phase: passes straight, turns 90 degrees, passes again
     }
 
     public static class TileKinds
     {
-        public const string Codes = "._SDBWGFXCK?";
+        public const string Codes = "._SDBWGFXCK?JOYPRVQUT";
 
         public static char ToChar(TileKind k) => Codes[(int)k];
 
@@ -107,6 +117,15 @@ namespace DominoSpark.Simulation
                 case TileKind.Stone:
                 case TileKind.Crystal:
                 case TileKind.Crown:
+                case TileKind.Spring:
+                case TileKind.Overpass:
+                case TileKind.Capacitor:
+                case TileKind.Portal:
+                case TileKind.Prism:
+                case TileKind.Overdrive:
+                case TileKind.Cracked:
+                case TileKind.Pulse:
+                case TileKind.Turntable:
                     return true;
                 default:
                     return false;
@@ -115,7 +134,12 @@ namespace DominoSpark.Simulation
 
         /// <summary>Kinds that ignore a firecracker's relay push.</summary>
         public static bool IsBlastInert(TileKind k) =>
-            k == TileKind.Empty || k == TileKind.Void || k == TileKind.Stone || k == TileKind.Crystal;
+            k == TileKind.Empty || k == TileKind.Void || k == TileKind.Stone || k == TileKind.Crystal ||
+            k == TileKind.Cracked;
+
+        /// <summary>Joins that pass the wave through their side mask like a domino.</summary>
+        public static bool IsMaskJoin(TileKind k) =>
+            k == TileKind.Capacitor || k == TileKind.Prism || k == TileKind.Overdrive || k == TileKind.Pulse;
     }
 
     [Serializable]
@@ -214,13 +238,19 @@ namespace DominoSpark.Simulation
     /// <summary>Timing constants of Cascade Rules v1. Must match the generator.</summary>
     public static class CascadeRules
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const int DominoDelay = 1;
         public const int BoosterDelay = 2;
         public const int FuseDelay = 3;
         public const int BlastDelay = 1;
         public const int SwitchLatency = 1;
         public const int MaxTick = 400;
+        public const int SpringDelay = 2;
+        public const int SpringDist = 3;
+        public const int CapacitorDelay = 9;
+        public const int WarpDelay = 1;
+        public const int FlagPolarity = 3;
+        public const int FlagOverdrive = 4;
         public const int GateColors = 4;
         public const int Never = 1 << 30;
     }

@@ -31,9 +31,14 @@ namespace DominoSpark.Simulation
         public bool RulesMatchEngine(out string mismatch)
         {
             mismatch = null;
+            // Rules v2 only added joins, so v1 files simulate identically and stay loadable.
+            if (!Rules.TryGetValue("version", out long fileVersion) || fileVersion < 1 || fileVersion > CascadeRules.Version)
+            {
+                mismatch = "version";
+                return false;
+            }
             var expected = new Dictionary<string, long>
             {
-                { "version", CascadeRules.Version },
                 { "dominoDelay", CascadeRules.DominoDelay },
                 { "boosterDelay", CascadeRules.BoosterDelay },
                 { "fuseDelay", CascadeRules.FuseDelay },
@@ -41,6 +46,13 @@ namespace DominoSpark.Simulation
                 { "switchLatency", CascadeRules.SwitchLatency },
                 { "maxTick", CascadeRules.MaxTick },
             };
+            if (fileVersion >= 2)
+            {
+                expected["springDelay"] = CascadeRules.SpringDelay;
+                expected["springDist"] = CascadeRules.SpringDist;
+                expected["capacitorDelay"] = CascadeRules.CapacitorDelay;
+                expected["warpDelay"] = CascadeRules.WarpDelay;
+            }
             foreach (var kv in expected)
             {
                 if (!Rules.TryGetValue(kv.Key, out long v) || v != kv.Value)

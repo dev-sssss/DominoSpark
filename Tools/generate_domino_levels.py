@@ -28,7 +28,7 @@ from collections import Counter
 from fractions import Fraction
 from multiprocessing import Pool
 
-RULES_VERSION = 1
+RULES_VERSION = 2
 BASE_SEED = 53473
 
 # --------------------------------------------------------------------------
@@ -40,12 +40,20 @@ DY = (1, 0, -1, 0)
 OPP = (2, 3, 0, 1)
 
 (EMPTY, VOID, STARTER, DOMINO, BOOSTER, SWITCH, GATE,
- FIRECRACKER, STONE, CRYSTAL, CROWN, SLOT) = range(12)
-KIND_TO_CHAR = "._SDBWGFXCK?"
+ FIRECRACKER, STONE, CRYSTAL, CROWN, SLOT,
+ # Rules v2 joins (level format version 2)
+ SPRING, OVERPASS, CAPACITOR, PORTAL, PRISM, OVERDRIVE, CRACKED, PULSE,
+ TURNTABLE) = range(21)
+KIND_TO_CHAR = "._SDBWGFXCK?JOYPRVQUT"
 CHAR_TO_KIND = {ch: i for i, ch in enumerate(KIND_TO_CHAR)}
 TARGET_KINDS = frozenset({STARTER, DOMINO, BOOSTER, SWITCH, GATE,
-                          FIRECRACKER, STONE, CRYSTAL, CROWN})
-BLAST_INERT = frozenset({EMPTY, VOID, STONE, CRYSTAL})
+                          FIRECRACKER, STONE, CRYSTAL, CROWN,
+                          SPRING, OVERPASS, CAPACITOR, PORTAL, PRISM,
+                          OVERDRIVE, CRACKED, PULSE, TURNTABLE})
+BLAST_INERT = frozenset({EMPTY, VOID, STONE, CRYSTAL, CRACKED})
+# Joins that pass a wave straight through the side mask (like a domino) and
+# only differ in what they do to the wave.
+MASK_JOINS = frozenset({CAPACITOR, PRISM, OVERDRIVE, PULSE})
 
 # Timing, in ticks. A tick is one tile of travel for a domino wave.
 DOMINO_DELAY = 1      # domino, starter, switch, gate: hit -> outputs
@@ -54,6 +62,10 @@ FUSE_DELAY = 3        # firecracker: lit -> detonation
 BLAST_DELAY = 1       # detonation -> orthogonal neighbours pushed
 SWITCH_LATENCY = 1    # switch toppled at t -> matching gates open at t + 1
 MAX_TICK = 400        # hard safety cap (never reached by valid boards)
+SPRING_DELAY = 2      # spring ramp: hit -> landing strike three cells away
+SPRING_DIST = 3
+CAPACITOR_DELAY = 9   # capacitor: absorbs ~1.2 s (9 ticks) then discharges
+WARP_DELAY = 1        # portal: partner portal fires its exit one tick later
 NEVER = 1 << 30
 
 # Event log kinds
@@ -66,11 +78,16 @@ CLEAR_EVENTS = (EV_TOPPLE, EV_DETONATE, EV_SHATTER)
 REASON_NAMES = ("none", "gate_blocked", "dead_end", "stone_blocked",
                 "fizzled", "unreached", "tick_limit")
 
-# Priority-queue event codes. Key = tick * (cells * 16) + cell * 16 + code.
+# Priority-queue event codes. Key = tick * (cells * CODES) + cell * CODES + code.
+# The low 4 bits are the base code; bits 4-6 carry the wave flags: polarity
+# (0 neutral, 1 cyan, 2 coral, 3 magenta) and the overdrive charge (bit 6).
+# With flags = 0 the ordering is identical to rules v1, so v1 hashes hold.
 Q_IGNITE = 5
 Q_DETONATE = 4
 Q_EDGE = 8            # 8..11: the wave leaves the board from `cell` moving dir
-CODES = 16
+CODES = 128
+F_POLARITY = 3
+F_OVERDRIVE = 4
 
 GATE_COLORS = 4
 
@@ -199,6 +216,7 @@ def simulate(b, assign=None, lazy=False):
     slot_of = b.slot_of
     cleared = bytearray(n)
     lit = bytearray(n)
+    passes = bytearray(n)   # overpass axis bits / turntable pass count
     switch_time = [NEVER] * GATE_COLORS
     stride = n * CODES
     first = b.starter * CODES + Q_IGNITE
@@ -211,16 +229,21 @@ def simulate(b, assign=None, lazy=False):
     push = heapq.heappush
     pop = heapq.heappop
 
-    def emit(t, c, d, dist):
+    def emit(t, c, d, dist, f=0):
         x = c % w + DX[d] * dist
         y = c // w + DY[d] * dist
         if 0 <= x < w and 0 <= y < h:
-            key = t * stride + (y * w + x) * CODES + d
+            key = t * stride + (y * w + x) * CODES + (f << 4) + d
         else:
-            key = t * stride + c * CODES + Q_EDGE + d
+            key = t * stride + c * CODES + (f << 4) + Q_EDGE + d
         if key not in queued:
             queued.add(key)
             push(heap, key)
+
+    def emit_outs(t, c, outs, f):
+        for o in range(4):
+            if (outs >> o) & 1:
+                emit(t, c, o, 1, f)
 
     while heap:
         key = pop(heap)
@@ -229,11 +252,15 @@ def simulate(b, assign=None, lazy=False):
             tick_limit = True
             break
         c, code = divmod(rem, CODES)
+        f = code >> 4
+        code &= 15
         if code < 4:
             d = code
-            if cleared[c] or lit[c]:
-                continue
             k = kind[c]
+            if k == OVERPASS or k == TURNTABLE:
+                pass  # multi-pass joins track their own state
+            elif cleared[c] or lit[c]:
+                continue
             if k == SLOT:
                 return slot_of[c]
             if k == EMPTY or k == VOID:
@@ -252,18 +279,81 @@ def simulate(b, assign=None, lazy=False):
                 append((t, c, EV_TOPPLE, d))
                 if k == SWITCH and t < switch_time[color[c]]:
                     switch_time[color[c]] = t
-                out = m & ~(1 << entry)
-                for o in range(4):
-                    if (out >> o) & 1:
-                        emit(t + DOMINO_DELAY, c, o, 1)
-            elif k == BOOSTER:
+                emit_outs(t + DOMINO_DELAY, c, m & ~(1 << entry), f)
+            elif k == BOOSTER or k == SPRING:
                 launch = single_dir(mask[c])
                 if d != launch:
                     append((t, c, EV_DEADEND, d))
                     continue
                 cleared[c] = 1
                 append((t, c, EV_TOPPLE, d))
-                emit(t + BOOSTER_DELAY, c, launch, 2)
+                if k == BOOSTER:
+                    emit(t + BOOSTER_DELAY, c, launch, 2, f)
+                else:
+                    emit(t + SPRING_DELAY, c, launch, SPRING_DIST, f)
+            elif k in MASK_JOINS:
+                m = mask[c]
+                if not (m >> entry) & 1:
+                    append((t, c, EV_DEADEND, d))
+                    continue
+                cleared[c] = 1
+                append((t, c, EV_TOPPLE, d))
+                out = m & ~(1 << entry)
+                if k == CAPACITOR:
+                    emit_outs(t + CAPACITOR_DELAY, c, out, f)
+                elif k == PRISM:
+                    emit_outs(t + DOMINO_DELAY, c, out, (f & ~F_POLARITY) | color[c])
+                elif k == OVERDRIVE:
+                    emit_outs(t + DOMINO_DELAY, c, out, f | F_OVERDRIVE)
+                else:  # PULSE: also shoves the parallel lines either side
+                    emit_outs(t + DOMINO_DELAY, c, out, f)
+                    for side in ((d + 3) % 4, (d + 1) % 4):
+                        nb = _neighbor(w, h, c, side)
+                        if nb >= 0:
+                            key2 = (t + DOMINO_DELAY) * stride + nb * CODES + (f << 4) + d
+                            if key2 not in queued:
+                                queued.add(key2)
+                                push(heap, key2)
+            elif k == OVERPASS:
+                bit = 1 << (d & 1)
+                if passes[c] & bit:
+                    continue
+                passes[c] |= bit
+                cleared[c] = 1
+                append((t, c, EV_TOPPLE, d))
+                emit(t + DOMINO_DELAY, c, d, 1, f)
+            elif k == TURNTABLE:
+                if passes[c] >= 2:
+                    continue
+                m = mask[c]
+                if not (m >> entry) & 1:
+                    append((t, c, EV_DEADEND, d))
+                    continue
+                passes[c] += 1
+                cleared[c] = 1
+                append((t, c, EV_TOPPLE, d))
+                emit(t + DOMINO_DELAY, c, d, 1, f)
+                mask[c] = rot_cw(m)
+            elif k == PORTAL:
+                cleared[c] = 1
+                append((t, c, EV_TOPPLE, d))
+                p = -1
+                for q in range(n):
+                    if q != c and kind[q] == PORTAL and color[q] == color[c]:
+                        p = q
+                        break
+                if p >= 0 and not cleared[p]:
+                    cleared[p] = 1
+                    out_dir = single_dir(mask[p])
+                    append((t, p, EV_TOPPLE, out_dir))
+                    emit(t + WARP_DELAY, p, out_dir, 1, f)
+            elif k == CRACKED:
+                if f & F_OVERDRIVE:
+                    cleared[c] = 1
+                    append((t, c, EV_SHATTER, d))
+                    emit(t + DOMINO_DELAY, c, d, 1, f & ~F_OVERDRIVE)
+                else:
+                    append((t, c, EV_STONEBLOCK, d))
             elif k == FIRECRACKER:
                 lit[c] = 1
                 append((t, c, EV_LIT, d))
@@ -274,6 +364,9 @@ def simulate(b, assign=None, lazy=False):
             elif k == STONE:
                 append((t, c, EV_STONEBLOCK, d))
             elif k == CRYSTAL:
+                if color[c] and color[c] != (f & F_POLARITY):
+                    append((t, c, EV_BLOCKED, d))
+                    continue
                 cleared[c] = 1
                 append((t, c, EV_SHATTER, d))
             elif k == CROWN:
@@ -298,7 +391,7 @@ def simulate(b, assign=None, lazy=False):
                     if xx < 0 or xx >= w:
                         continue
                     nb = yy * w + xx
-                    if (kind[nb] == STONE or kind[nb] == CRYSTAL) and not cleared[nb]:
+                    if kind[nb] in (STONE, CRYSTAL, CRACKED) and not cleared[nb]:
                         cleared[nb] = 1
                         append((t, nb, EV_SHATTER, -1))
             for o in range(4):
@@ -1199,7 +1292,9 @@ def rules_dict():
     return {"version": RULES_VERSION, "dominoDelay": DOMINO_DELAY,
             "boosterDelay": BOOSTER_DELAY, "fuseDelay": FUSE_DELAY,
             "blastDelay": BLAST_DELAY, "switchLatency": SWITCH_LATENCY,
-            "maxTick": MAX_TICK}
+            "maxTick": MAX_TICK, "springDelay": SPRING_DELAY,
+            "springDist": SPRING_DIST, "capacitorDelay": CAPACITOR_DELAY,
+            "warpDelay": WARP_DELAY}
 
 
 def write_levels(path, levels):
