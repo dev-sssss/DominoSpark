@@ -133,9 +133,9 @@ PHASE1_DONE was present when phase 2 started (no unchecked items).
 - [x] OTA themes: manifest `themes`/`retiredThemes`, download + verify JSON and textures (PNG/JPG, <=2 MB, <=2048 px), strict validation (`ThemeValidator`), atomic install in `remote_themes/`, picker shows them (free or bought with coins, `PlayerProgress.OwnedThemes`), fallback to Juicy Toybox.
 - [x] `Tools/publish_level_pack.py` and `Tools/publish_theme.py`; pack-0001 (levels 501-600, 11x16 tier, generator continued, verified incl. unique solutions) and sample theme `sunset-arcade` in `Build/levels_cdn/` and committed copy in `LevelPacks/`.
 - [x] EditMode tests: manifest parsing, version gating, hash mismatch, invalid level, merge ordering, offline fallback, retirement, theme parsing/validation/fallback/download (50/50 green).
-- [ ] Headless Development APK builds cleanly.
-- [ ] Emulator: pack downloads, validates, appears in level select, level 501 playable (`_design_spec/verification/ota_*.png`).
-- [ ] Emulator: sample theme downloads and can be selected (`_design_spec/verification/ota_theme_*.png`).
+- [x] Headless Development APK builds cleanly (IL2CPP ARM64, `Result=Succeeded errors=0`, no `error CS`).
+- [x] Emulator: pack downloads, validates (`installed pack pack-0001 (levels 501-600, all 100 validated)` in logcat, ~0.6 s on a worker thread), appears in level select (`verification/ota_level_select_501.png`), level 501 loads (`ota_level_501.png`) and clears with its verified solution (`ota_level_501_cleared.png`). Offline restart keeps all 600 levels and the theme (`ota_offline_restart.png`).
+- [x] Emulator: sample theme downloads (with its bg.png), shows in THEMES as NEW | DOWNLOADED for 120 coins (`verification/ota_theme_picker.png`), is bought and activated (`ota_theme_bought.png`, coins 2,585 -> 2,465) and renders with its backdrop (`ota_theme_sunset_arcade.png`).
 
 ## Decisions
 - `levelFormatVersion` = the pack file's `version` field (bundle is 2); this build supports <= 2. Rules must also match the engine.
@@ -149,3 +149,11 @@ PHASE1_DONE was present when phase 2 started (no unchecked items).
 - OTA tests live in `Assets/Tests/Remote/` so the engine-free `Tools/dotnet-tests` glob (`Assets/Tests/*.cs`) is unaffected.
 - Sample theme `sunset-arcade` costs 120 coins (new players start with 150) to exercise the paid path.
 
+## Known issues / notes (phase 2)
+- The production service (`https://sssss.co.in/domino-spark/levels/`) is not live yet; release builds will simply find nothing until it is.
+- Retired packs disappear only after the next app start.
+- The Sunset Arcade sample tiles are quite dark against its backdrop; it is a sample palette for testing the pipeline.
+- Emulator run used the existing emulator save (progress up to 102, 2,544 coins); `DEV: ALL` was used in level select to jump to 501.
+- The Python HTTP server was stopped and `adb reverse` removed after verification.
+
+PHASE2_DONE
