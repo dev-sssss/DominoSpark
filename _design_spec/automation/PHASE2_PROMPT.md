@@ -1,3 +1,5 @@
+FIRST: open `_design_spec/PROGRESS.md`. If it has an `OWNER FEEDBACK` section with unchecked items (F1-F6), they are the top priority: the owner judged the build visually and found it lacking. Do them before anything else, verify them with emulator screenshots compared against the mockups, and tick them off.
+
 Phase 2: over-the-air level packs. Make the game pick up new levels from the internet without an app update.
 
 Read `_design_spec/PROGRESS.md` first. Phase 1 (UI overhaul, new joins, large grids) should already be done. If

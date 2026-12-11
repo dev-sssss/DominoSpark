@@ -8,7 +8,7 @@
     "backgroundTop": "#2A1B5E", "backgroundBottom": "#0B0A24", "frame": "#7A2BFF",
     "tileA": "#1C1A44", "tileB": "#15133A", "tileSide": "#5B1FB8",
     "slot": "#07061A", "slotGlow": "#22F0FF", "abyss": "#020110",
-    "dominoBody": "#12122A", "dominoPip": "#22F0FF", "dominoPipGlow": "#11B8D8", "dominoEdge": "#FF2BD6",
+    "dominoBody": "#4A3A9A", "dominoPip": "#22F0FF", "dominoPipGlow": "#11B8D8", "dominoEdge": "#FF2BD6",
     "joinMetal": "#FF2BD6", "joinAccent": "#22F0FF",
     "emitterA": "#22F0FF", "emitterB": "#FF2BD6", "goal": "#FF3B7A",
     "polarityCyan": "#22F0FF", "polarityCoral": "#FF6A3D", "polarityMagenta": "#FF2BD6",

@@ -154,10 +154,15 @@ namespace DominoSpark.Meta
         {
             var p = palette;
             var m = material;
+            // Pip style preset: neon dots glow hard, etched glass pips are a soft tint of the body.
+            var pip = C(p.dominoPip);
+            var pipGlow = C(p.dominoPipGlow) * (1f + m.dominoEmission * 3f);
+            if (style.pipStyle == "neon_dot") pipGlow = pip * 2.2f;
+            else if (style.pipStyle == "etched_glass") { pip = Color.Lerp(C(p.dominoBody), pip, 0.55f); pipGlow = Color.black; }
             return new DominoSet
             {
                 Id = id, Name = name, Price = price,
-                Body = C(p.dominoBody), Pip = C(p.dominoPip), PipGlow = C(p.dominoPipGlow) * (1f + m.dominoEmission * 3f),
+                Body = C(p.dominoBody), Pip = pip, PipGlow = pipGlow,
                 Edge = C(p.dominoEdge), Accent = C(p.emitterB), Spark = C(p.spark),
                 Metallic = m.dominoMetallic, Smoothness = m.dominoSmoothness, BodyGlow = m.dominoEmission,
             };

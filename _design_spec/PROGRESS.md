@@ -10,9 +10,14 @@ Branch: `feat/expansion-ui-overhaul`. Resume from the first unchecked item.
 - [x] 2 Join architecture: rules v2 in `ChainReactionEngine.cs` and `generate_domino_levels.py` (identical), tests in `Assets/Tests/JoinMechanicsTests.cs` + `Tools/test_domino_joins.py`
 - [x] 3 Tap-to-select + tap-to-place, drag with lifted piece + slot highlight ring, tap placed piece to rotate; camera fit already derives from HUD fractions/safe area/aspect
 - [x] 4 Themes: `ThemeDefinition`/`ThemeLibrary` (Assets/Scripts/Meta/ThemeDefinition.cs), 3 free JSON themes in `Assets/Resources/Themes/`, THEMES picker in SHOP + Settings, live recolour of board/joins/UI/post
-- [ ] 4b `_design_spec/THEME_SCHEMA.md`
-- [ ] 5 Generator: tiers (7x12 / 9x14 / 11x16), new-join decorations, 10 showcase levels, regenerate 500 levels (format version 2)
-- [ ] 6 Verification: EditMode tests, APK build, emulator play-test + screenshots in `_design_spec/verification/`
+- [x] 4b `_design_spec/THEME_SCHEMA.md`
+- [x] 5 Generator: tiers 1-30 onboarding, 31-55 7x12 (3-piece dock), 56-80 9x14 (4), 81-500 11x16 (5); v2 join "decorations"
+      rewrite parts of the solved tree (each kept only if the board still clears 100%); 10 showcase levels with titles at their ids;
+      500 levels regenerated (format version 2), `--verify`: 0 problems (unique solution, 100% clear). Python tests 46/46.
+- [x] 6 Verification: EditMode 37/37 green (incl. C#/Python hash parity on all 500 levels); APK builds with 0 errors;
+      levels 1, 31, 36, 48, 64, 68, 72, 81, 90, 96, 102 played on the Pixel_7 emulator (HINT places each verified join, then IGNITE):
+      all reach CASCADE COMPLETE. Screenshots: `_design_spec/verification/level_XX.png` (start), `_cascade`, `_result`.
+      Fever 2x verified on device: +32 base, +32 after the ad (2,075 -> 2,107 -> 2,139), button hidden after claim.
 
 ## Decisions
 - Spec joins mapped onto existing pieces: Bridge/Path = straight domino, Splitter = T-split domino, Bomb = firecracker,
@@ -34,3 +39,46 @@ Branch: `feat/expansion-ui-overhaul`. Resume from the first unchecked item.
 - Blueprint says levels 48/55 are 9x14; owner tiers (31-55 = 7x12) win.
 
 ## Known issues / notes
+- Three APK builds were needed (the third fixed a NullReferenceException in the portal pad animation found during play-testing on levels 64/96/102).
+- Dev-only LEVELS tools: `DEV: ALL` unlocks every level and `>>` jumps five pages (only when `Debug.isDebugBuild`).
+- Onboarding levels 1-30 keep the original generator sizes (5x6 to 6x10 after trimming), not exactly 5x9-6x10.
+- Style presets (`pipStyle`, `tileBevel`, `joinLook`, `pillShape`) are parsed and stored but the procedural meshes do not yet switch shape per preset;
+  themes currently differ through palette, material, lighting and post-processing. `textures` (URL + sha256) are parsed but not downloaded (phase 2).
+- Corner joins are the existing arc dominoes; there is no separate curved-rail mesh. Rotation has no directional arrow preview yet.
+- Pulse joins never landed on the 10 showcase ids (no blueprint uses them) but appear in procedural levels from 58.
+- During automated play-testing the win modal once advanced to the next level unexpectedly after extra HINT taps on a full board; not reproduced with exact tap counts.
+- Large stones/cracked stones look blocky next to the candy style; candidates for a visual polish pass.
+
+## OWNER FEEDBACK (12:35 UTC, Dec 11). Must be fixed before `PHASE1_DONE` may be written
+The owner played the build and says: "I don't see any variety of obstacles or any theme changes." Verification
+screenshots (`level_31/64/72/81/96/102.png`) confirm it: every join and obstacle reads as a small blob or a plain domino,
+the tray shows dominoes, all three themes look the same, and a red on-screen Development Console error overlay is
+visible. Fix these, then compare your new screenshots side by side with `_design_spec/images/mockups/02`-`05` and
+iterate until they clearly match:
+- [ ] F1 Every join type has its own unmistakable procedural model, sized at least 70% of a cell, raised, coloured and lit
+      so it reads instantly at 11x16 in a phone screenshot: coiled gold spring on a launch ramp, a glass-and-gold
+      arched overpass over a recessed channel, a glass-dome capacitor with a coil and a radial progress ring, swirling
+      purple vortex portal pads with a particle tether, a faceted crystal prism tinted by its colour, a gold rail with
+      lightning (overdrive), a brass-and-cyan gear dial (turntable), a glowing cyan Y/trident hub (splitter and tri-fork),
+      a curved rail with glowing chevrons (corner), a round black bomb with a lit fuse, a pulse emitter with rings, a
+      rounded cracked stone with visible cracks, and plain stone blocks. Voids and chasms are dark recessed holes or
+      gaps between islands. Goals are coral diamond pedestals; starts are glowing crystal emitters.
+- [ ] F2 The tray (dock) shows each join's own miniature model (spring, overpass, capacitor and so on), never a generic
+      domino, upright and evenly spaced like the mockups, with `JOINS n/m` under it.
+- [ ] F3 Obstacle variety on the board: from level 31 on, levels visibly use chasms and voids, stone walls,
+      cracked-stone barricades, islands and the special joins. Every level from 31 on uses at least 3 distinct join or
+      obstacle types besides plain dominoes (adjust the generator decorations and keep 100% verified solvability and
+      C#/Python parity).
+- [ ] F4 The three themes must look completely different, not just recoloured. Implement the style presets so they
+      change meshes, materials and shaders:
+      Neon Electro-Pop = dark indigo board, glowing cyan/magenta grid lines, emissive outline dominoes with glowing
+      pips, strong bloom, neon UI pills.
+      Glassmorphic Chrome = frosted translucent glass tiles and dominoes with iridescent chrome edges, pastel
+      gradient sky, glass UI panels.
+      Juicy Toybox = the warm candy look of mockups 03-05.
+      Background, board frame, tiles, dominoes, joins, particles, UI buttons, HUD and the victory modal all change.
+      Save `_design_spec/verification/theme_<id>_level_36.png` and `theme_<id>_level_96.png` for each theme, and check
+      that they are obviously different.
+- [ ] F5 No runtime errors: fix every exception behind the red Development Console overlay. `adb logcat -d -s Unity:E`
+      must be clean after playing levels 1, 31, 64, 96 and 102.
+- [ ] F6 Re-take `level_XX.png` for the showcase levels after F1-F5 and update this file.

@@ -814,7 +814,10 @@ namespace DominoSpark.Visuals
             var m = theme.material;
             var metal = theme.C(p.joinMetal);
             var accent = theme.C(p.joinAccent);
-            MaterialKit.SetLit(JoinMat, metal, m.joinMetallic, m.joinSmoothness, metal * (0.25f * m.joinEmission));
+            // Join look preset: neon tubes glow, chrome glass is a mirror finish, candy gold is warm metal.
+            float joinGlow = theme.style.joinLook == "neon_tube" ? 0.9f : theme.style.joinLook == "chrome_glass" ? 0.05f : 0.25f;
+            float joinSmooth = theme.style.joinLook == "chrome_glass" ? Mathf.Max(0.95f, m.joinSmoothness) : m.joinSmoothness;
+            MaterialKit.SetLit(JoinMat, metal, m.joinMetallic, joinSmooth, metal * (joinGlow * m.joinEmission));
             MaterialKit.SetLit(JoinAccentMat, accent, 0.2f, 0.9f, accent * (0.6f + m.joinEmission));
             MaterialKit.SetUnlit(JoinGlowMat, new Color(accent.r, accent.g, accent.b, 0.55f + m.rimGlow * 0.4f));
             MaterialKit.SetLit(FrameMat, theme.C(p.frame), m.joinMetallic * 0.2f, m.tileSmoothness, Color.black);

@@ -1,3 +1,5 @@
+FIRST: open `_design_spec/PROGRESS.md`. If it has an `OWNER FEEDBACK` section with unchecked items (F1-F6), they are the top priority: the owner judged the build visually and found it lacking. Do them before anything else, verify them with emulator screenshots compared against the mockups, and tick them off.
+
 Read `_design_spec/CLAUDE_BUILD_PROMPT.md`, inspect all images in `_design_spec/images/` (open every PNG with
 your Read tool and study it: the mockups are the visual target, and the `reference_before` captures show the bugs to
 remove), read `_design_spec/LEVEL_BLUEPRINTS_31_TO_102.json`, and implement all of the changes cleanly across the
