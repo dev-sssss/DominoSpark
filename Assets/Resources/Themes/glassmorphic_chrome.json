@@ -5,7 +5,7 @@
   "version": 1,
   "price": 0,
   "palette": {
-    "backgroundTop": "#EAE6FA", "backgroundBottom": "#B9C3E8", "frame": "#C9CEDF",
+    "backgroundTop": "#EAE6FA", "backgroundBottom": "#B9C3E8", "frame": "#8E9AC4",
     "tileA": "#DCE3F5", "tileB": "#CBD4EE", "tileSide": "#9AA6C8",
     "slot": "#8E98BC", "slotGlow": "#7FE7FF", "abyss": "#4C5578",
     "dominoBody": "#E6ECF6", "dominoPip": "#5E6A8C", "dominoPipGlow": "#1E2A40", "dominoEdge": "#BFC8DC",
@@ -21,7 +21,7 @@
   "material": {
     "dominoMetallic": 0.2, "dominoSmoothness": 0.92, "dominoEmission": 0.0,
     "tileSmoothness": 0.92, "joinMetallic": 1.0, "joinSmoothness": 0.97, "joinEmission": 0.5,
-    "transparency": 0.35, "rimGlow": 0.5, "sunIntensity": 1.2, "sunPitch": 58, "sunYaw": -25
+    "transparency": 0.35, "rimGlow": 0.12, "sunIntensity": 1.2, "sunPitch": 58, "sunYaw": -25
   },
   "style": { "pipStyle": "etched_glass", "tileBevel": "glass", "joinLook": "chrome_glass", "pillShape": "squircle" },
   "post": { "bloom": 1.0, "bloomThreshold": 0.85, "vignette": 0.1, "saturation": -4, "contrast": 6 },

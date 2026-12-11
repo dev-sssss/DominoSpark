@@ -896,7 +896,7 @@ namespace DominoSpark.Visuals
                 int x = board.X(c), y = board.Y(c);
                 if (t.Kind == TileKind.Void)
                 {
-                    Part("Abyss", QuadMesh, AbyssMat, root, pos + Vector3.up * DominoGeometry.AbyssDepth, Quaternion.identity, Vector3.one * 0.98f, false);
+                    Part("Abyss", QuadMesh, AbyssMat, root, pos + Vector3.up * (0.01f - DominoGeometry.TileHeight), Quaternion.identity, Vector3.one * 0.98f, false);
                     continue;
                 }
                 var mat = t.Kind == TileKind.Slot ? SlotFloorMat : MaterialForFloor(x, y);

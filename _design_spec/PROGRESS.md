@@ -64,9 +64,9 @@ iterate until they clearly match:
       a curved rail with glowing chevrons (corner), a round black bomb with a lit fuse, a pulse emitter with rings, a
       rounded cracked stone with visible cracks, and plain stone blocks. Voids and chasms are dark recessed holes or
       gaps between islands. Goals are coral diamond pedestals; starts are glowing crystal emitters.
-- [ ] F2 The tray (dock) shows each join's own miniature model (spring, overpass, capacitor and so on), never a generic
+- [x] F2 (dock pieces are built with the same per-join models as the board, 0.78x, evenly spaced; see `verification/theme_*_level_96.png`) The tray (dock) shows each join's own miniature model (spring, overpass, capacitor and so on), never a generic
       domino, upright and evenly spaced like the mockups, with `JOINS n/m` under it.
-- [ ] F3 Obstacle variety on the board: from level 31 on, levels visibly use chasms and voids, stone walls,
+- [x] F3 (generator carves chasm clusters, forces 2 v2 joins, rejects layouts with <3 obstacle/join types; tested in `test_domino_joins.GeneratedTiers.test_grid_tiers`, 500/500 verified; see `verification/level_96.png`) Obstacle variety on the board: from level 31 on, levels visibly use chasms and voids, stone walls,
       cracked-stone barricades, islands and the special joins. Every level from 31 on uses at least 3 distinct join or
       obstacle types besides plain dominoes (adjust the generator decorations and keep 100% verified solvability and
       C#/Python parity).
@@ -80,7 +80,21 @@ iterate until they clearly match:
       Background, board frame, tiles, dominoes, joins, particles, UI buttons, HUD and the victory modal all change.
       Save `_design_spec/verification/theme_<id>_level_36.png` and `theme_<id>_level_96.png` for each theme, and check
       that they are obviously different.
-- [ ] F5 No runtime errors: fix every exception behind the red Development Console overlay. `adb logcat -d -s Unity:E`
+- [x] F5 (`adb logcat -d -s Unity:E` printed 0 error lines after levels 1, 31, 35, 36, 42, 48, 55, 64, 68, 72, 81, 90, 96, 102) No runtime errors: fix every exception behind the red Development Console overlay. `adb logcat -d -s Unity:E`
       must be clean after playing levels 1, 31, 64, 96 and 102.
-- [ ] F6 Re-take `level_XX.png` for the showcase levels after F1-F5 and update this file.
+- [x] F6 (all showcase `level_XX.png`, `_cascade`, `_result` re-taken on the F1-F5 build) Re-take `level_XX.png` for the showcase levels after F1-F5 and update this file.
 
+### Session notes (F1-F6 pass)
+- My earlier session wrote PHASE1_DONE after the owner feedback had been added. That was a mistake; the marker is not written now.
+- F1 (partly done, left unchecked): every join now has its own procedural model on a raised plinth: gold spring coil + ramp + dotted landing
+  arc, arched gold overpass with a glass deck over a dark channel, glass-dome capacitor with coil and charge ring, purple vortex portal
+  with orbiting motes (no tether line between pads yet), large tinted crystal prism, gold overdrive rail with lightning zig-zag,
+  brass gear dial with cyan ring (turntable), cyan hub with glowing prongs (splitter/tri-fork), gold curved rail (corner), round
+  black bomb, pulse core with two rings, rounded cracked stone with glowing fissures, pedestal goals and crystal emitters.
+  Chasms now render as dark recessed holes. Open: models are still smaller than the mockups at 11x16 and have not been
+  compared side by side with mockups 03-05 in detail.
+- F4 (partly done, left unchecked): Neon = indigo board with a glowing frame that draws grid lines between tiles, emissive
+  dominoes, strong bloom, neon UI colours. Glass = frosted translucent tiles over a pastel backdrop, pale UI. Toybox = warm
+  candy look. Captures: `verification/theme_<id>_level_36.png` and `theme_<id>_level_96.png`. Open: glass dominoes are not
+  translucent, there are no iridescent edges or glass UI panels, and `pillShape`/`tileBevel` shape changes are not implemented.
+- Budget for this phase is spent. Remaining work: the open parts of F1 and F4 above.
