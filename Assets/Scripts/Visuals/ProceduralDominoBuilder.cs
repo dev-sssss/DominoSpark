@@ -718,7 +718,8 @@ namespace DominoSpark.Visuals
             ChevronMesh = MeshKit.Chevron(0.3f, 0.34f, 0.07f, 0.02f);
             QuadMesh = MeshKit.Quad(1f, 1f);
             RingMesh = MeshKit.Lathe(new[] { new Vector2(0.30f, 0f), new Vector2(0.36f, 0.02f), new Vector2(0.36f, 0.05f), new Vector2(0.30f, 0.07f) }, 28, false, false, "Ring");
-            DiscMesh = MeshKit.Lathe(new[] { new Vector2(0.001f, 0.06f), new Vector2(0.34f, 0.06f), new Vector2(0.38f, 0.03f), new Vector2(0.38f, 0f) }, 28, false, false, "Disc");
+            // Profile runs outside-in so the lathe normals (and front faces) point up and out.
+            DiscMesh = MeshKit.Lathe(new[] { new Vector2(0.38f, 0f), new Vector2(0.38f, 0.03f), new Vector2(0.34f, 0.06f), new Vector2(0.001f, 0.06f) }, 28, false, false, "Disc");
             SparkMesh = MeshKit.Gem(0.05f, 0.1f, "Spark");
         }
 
@@ -856,8 +857,10 @@ namespace DominoSpark.Visuals
             {
                 var body = theme.C(p.dominoBody);
                 var sheen = Color.Lerp(theme.C(p.polarityCyan), theme.C(p.polarityMagenta), 0.5f);
-                MaterialKit.SetLit(DominoMat, new Color(body.r, body.g, body.b, Mathf.Lerp(1f, 0.25f, m.transparency * 1.4f)),
-                    0.6f, 0.97f, sheen * 0.22f);
+                // Low metallic keeps the glass bright without reflection probes; the pastel
+                // emission sheen gives the iridescent tint.
+                MaterialKit.SetLit(DominoMat, new Color(body.r, body.g, body.b, Mathf.Lerp(1f, 0.45f, m.transparency * 1.4f)),
+                    0.1f, 0.96f, sheen * 0.38f);
             }
             MaterialKit.SetUnlit(GlassMat, new Color(1f, 1f, 1f, 0.18f + m.transparency * 0.3f));
             var pol = theme.PolarityColors;

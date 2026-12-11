@@ -254,7 +254,7 @@ namespace DominoSpark.Gameplay
             var em = dir * -0.28f + SideVec((d + 1) % 4) * 0.27f;
             kit.Part("EmitterBase", kit.PlateMesh, kit.HubMat, Content, em, Quaternion.identity, new Vector3(0.75f, 2.2f, 0.75f));
             kit.Part("EmitterRing", kit.RingMesh, kit.JoinGlowMat, Content, em + Vector3.up * 0.11f, Quaternion.identity, new Vector3(0.6f, 1f, 0.6f), false);
-            kit.Part("Emitter", kit.GemMesh, kit.StarterMat, Content, em + Vector3.up * 0.11f, Quaternion.identity, new Vector3(1.0f, 1.35f, 1.0f));
+            kit.Part("Emitter", kit.GemMesh, kit.StarterMat, Content, em + Vector3.up * 0.42f, Quaternion.identity, new Vector3(1.15f, 1.8f, 1.15f));
         }
 
         private void BuildSwitch(int mask, int color)
@@ -348,7 +348,7 @@ namespace DominoSpark.Gameplay
             kit.Part("PedestalTop", kit.PlateMesh, kit.CrystalMat, Content, new Vector3(0, 0.13f, 0), Quaternion.identity, new Vector3(1.45f, 0.8f, 1.45f));
             kit.Part("GoalRing", kit.RingMesh, kit.GoldMat, Content, new Vector3(0, 0.16f, 0), Quaternion.identity, new Vector3(0.95f, 1.2f, 0.95f));
             var gemMat = Tile.Color > 0 && kit.PolarityMats != null ? kit.PolarityMats[Mathf.Clamp(Tile.Color, 0, 3)] : kit.CrystalMat;
-            gem = kit.Part("Crystal", kit.GemMesh, gemMat, Content, new Vector3(0, 0.2f, 0), Quaternion.identity, new Vector3(1.75f, 1.6f, 1.75f)).transform;
+            gem = kit.Part("Crystal", kit.GemMesh, gemMat, Content, new Vector3(0, 0.5f, 0), Quaternion.identity, new Vector3(1.6f, 2.1f, 1.6f)).transform;
             gemScale = gem.localScale;
         }
 
@@ -430,6 +430,7 @@ namespace DominoSpark.Gameplay
             pad = kit.Part("Vortex", kit.DiscMesh, kit.PortalMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, new Vector3(1.1f, 1.2f, 1.1f)).transform;
             ring = kit.Part("Swirl", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.15f, 0), Quaternion.identity, Vector3.one * 1.0f, false).transform;
             kit.Part("SwirlInner", kit.RingMesh, kit.JoinGlowMat, ring, new Vector3(0, 0.03f, 0), Quaternion.Euler(0, 40f, 0), Vector3.one * 0.55f, false);
+            kit.Part("VortexEye", kit.PlateMesh, kit.AbyssMat, pad, new Vector3(0, 0.06f, 0), Quaternion.Euler(0, 45f, 0), new Vector3(0.38f, 0.3f, 0.38f), false);
             for (int k = 0; k < 6; k++)
             {
                 float a = k * 60f * Mathf.Deg2Rad;
