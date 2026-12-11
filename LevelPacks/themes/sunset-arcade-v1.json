@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "id": "sunset-arcade",
+  "name": "Sunset Arcade",
+  "version": 1,
+  "price": 120,
+  "palette": {
+    "backgroundTop": "#FF9E5E",
+    "backgroundBottom": "#3A1A52",
+    "frame": "#FF5C8A",
+    "tileA": "#2E2A6B",
+    "tileB": "#26225C",
+    "tileSide": "#FF7A4D",
+    "slot": "#140F33",
+    "slotGlow": "#FFD34D",
+    "abyss": "#0D0820",
+    "dominoBody": "#FFF1E0",
+    "dominoPip": "#FF4F7B",
+    "dominoPipGlow": "#7A1030",
+    "dominoEdge": "#FFB347",
+    "joinMetal": "#FFB347",
+    "joinAccent": "#3EE6C8",
+    "emitterA": "#3EE6C8",
+    "emitterB": "#FF4F7B",
+    "goal": "#FFD34D",
+    "polarityCyan": "#3EE6C8",
+    "polarityCoral": "#FF7A4D",
+    "polarityMagenta": "#C04DFF",
+    "uiInk": "#2A1440",
+    "uiInkSoft": "#43215E",
+    "uiCream": "#FFF1E0",
+    "uiPrimary": "#FF4F7B",
+    "uiGold": "#FFD34D",
+    "uiSuccess": "#3EE6C8",
+    "uiInfo": "#6E8BFF",
+    "uiShop": "#C04DFF",
+    "uiMuted": "#A38FB5",
+    "spark": "#FFD34D",
+    "confetti": "#FF4F7B",
+    "sun": "#FFD9B8",
+    "ambientSky": "#B07AA8",
+    "ambientEquator": "#8A4F6E",
+    "ambientGround": "#2A1430"
+  },
+  "material": {
+    "dominoMetallic": 0.1,
+    "dominoSmoothness": 0.8,
+    "dominoEmission": 0.15,
+    "tileSmoothness": 0.6,
+    "joinMetallic": 0.9,
+    "joinSmoothness": 0.85,
+    "joinEmission": 0.8,
+    "transparency": 0.0,
+    "rimGlow": 0.5,
+    "sunIntensity": 1.1,
+    "sunPitch": 38,
+    "sunYaw": -55
+  },
+  "style": {
+    "pipStyle": "recessed_gold",
+    "tileBevel": "soft",
+    "joinLook": "candy_gold",
+    "pillShape": "squircle"
+  },
+  "post": {
+    "bloom": 1.1,
+    "bloomThreshold": 0.8,
+    "vignette": 0.25,
+    "saturation": 10,
+    "contrast": 6
+  },
+  "particleColors": [
+    "#FFD34D",
+    "#FF4F7B",
+    "#3EE6C8",
+    "#C04DFF"
+  ],
+  "textures": [
+    {
+      "slot": "background",
+      "url": "themes/sunset-arcade-v1/bg.png",
+      "sha256": "3d86a15d6a3d241aeca7d52ec34911db9b5ee887b4149549fb35dbc6240598d6"
+    }
+  ]
+}

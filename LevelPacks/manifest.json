@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "game": "domino-spark",
-  "updatedAt": "2026-12-11T08:55:55Z",
+  "updatedAt": "2026-12-11T09:04:08Z",
   "minAppVersion": "1.0.0",
   "packs": [
     {
@@ -16,6 +16,23 @@
     }
   ],
   "retiredPacks": [],
-  "themes": [],
+  "themes": [
+    {
+      "id": "sunset-arcade",
+      "version": 1,
+      "themeSchema": 1,
+      "minAppVersion": "1.0.0",
+      "url": "themes/sunset-arcade-v1.json",
+      "sha256": "b5ffcf14a490cafb6f73a1ea5508aca8e48514fa6e0278bd28e36161b46b022d",
+      "bytes": 1965,
+      "assets": [
+        {
+          "url": "themes/sunset-arcade-v1/bg.png",
+          "sha256": "3d86a15d6a3d241aeca7d52ec34911db9b5ee887b4149549fb35dbc6240598d6",
+          "bytes": 83204
+        }
+      ]
+    }
+  ],
   "retiredThemes": []
 }

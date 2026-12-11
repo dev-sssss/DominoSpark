@@ -117,3 +117,35 @@ iterate until they clearly match:
   smaller than in mockup 05; the board leaves empty space above it on 11x16 because the width is the limit.
 
 PHASE1_DONE
+
+# Phase 2 progress (over-the-air level packs and themes)
+
+PHASE1_DONE was present when phase 2 started (no unchecked items).
+
+## Checklist
+- [x] Contract recorded in `_design_spec/LEVEL_SERVICE_CONTRACT.md` (manifest, pack and theme files, S3 keys, cache headers, publishing).
+- [x] `RemoteLevelConfig` (static class): base URL in one place; Development-only overrides `-levelsBaseUrl` arg / PlayerPrefs `domino_spark_levels_base_url`.
+- [x] Manifest parsing (`RemoteManifest`), ETag + `If-None-Match`, 10 s timeout, 6 h throttle, check on start and within 20 levels of the end.
+- [x] Pack gating (`levelFormatVersion`, `minAppVersion`), size + sha256 check, replay validation of every level (`LevelValidator`, shared engine), whole-pack rejection with logged reason.
+- [x] Atomic storage in `persistentDataPath/remote_levels/`, load on start, merge after the bundle (no overrides, no gaps), retired packs deleted/hidden.
+- [x] Level select, progress, stars, next-level see new levels; cleared-last-level players get the first new level unlocked (`ProgressStore.ExtendUnlocks`).
+- [x] Android: INTERNET permission forced; `insecureHttpOption = DevelopmentOnly` (cleartext only in Development builds).
+- [x] OTA themes: manifest `themes`/`retiredThemes`, download + verify JSON and textures (PNG/JPG, <=2 MB, <=2048 px), strict validation (`ThemeValidator`), atomic install in `remote_themes/`, picker shows them (free or bought with coins, `PlayerProgress.OwnedThemes`), fallback to Juicy Toybox.
+- [x] `Tools/publish_level_pack.py` and `Tools/publish_theme.py`; pack-0001 (levels 501-600, 11x16 tier, generator continued, verified incl. unique solutions) and sample theme `sunset-arcade` in `Build/levels_cdn/` and committed copy in `LevelPacks/`.
+- [x] EditMode tests: manifest parsing, version gating, hash mismatch, invalid level, merge ordering, offline fallback, retirement, theme parsing/validation/fallback/download (50/50 green).
+- [ ] Headless Development APK builds cleanly.
+- [ ] Emulator: pack downloads, validates, appears in level select, level 501 playable (`_design_spec/verification/ota_*.png`).
+- [ ] Emulator: sample theme downloads and can be selected (`_design_spec/verification/ota_theme_*.png`).
+
+## Decisions
+- `levelFormatVersion` = the pack file's `version` field (bundle is 2); this build supports <= 2. Rules must also match the engine.
+- Packs are only merged while ids stay contiguous after the bundle, so a missing/rejected pack never leaves a hole in level select.
+- Content-validation failures are remembered by sha256 and never re-downloaded; size/hash mismatches are treated as transfer errors and retried on a later check. A `304` re-uses the cached manifest, so failed downloads retry without a new manifest.
+- Offline/failed checks do not start the 6 h throttle (cheap retry next start). Development builds with a base-URL override check on every start.
+- Installed packs are not re-replayed at start-up (they were fully validated before being stored in app-private storage); unreadable files are deleted.
+- Retired packs disappear after the next start (not mid-session); progress/stars are kept in the save.
+- Remote themes cannot use built-in ids. Texture slot supported: `background` (replaces the table gradient). Themes with `price > 0` are bought with coins; ownership in the new `OwnedThemes` save field (existing keys untouched).
+- Added built-in Unity modules `com.unity.modules.unitywebrequest` and `imageconversion` to `Packages/manifest.json` (engine modules, not third-party packages).
+- OTA tests live in `Assets/Tests/Remote/` so the engine-free `Tools/dotnet-tests` glob (`Assets/Tests/*.cs`) is unaffected.
+- Sample theme `sunset-arcade` costs 120 coins (new players start with 150) to exercise the paid path.
+
