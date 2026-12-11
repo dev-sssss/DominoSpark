@@ -64,6 +64,7 @@ namespace DominoSpark.Gameplay
         private Transform plate, ring, pad, coil, projectile, barrel, fuseSpark, stone, gem, crownOrnament, failRing, lockBadge;
         private Vector3 projectileBase;
         private float padBaseY = 0.23f;
+        private Vector3 gemScale = Vector3.one;
         private Quaternion projectileRot;
         private Vector3 fuseTop, fuseBottom;
 
@@ -96,7 +97,7 @@ namespace DominoSpark.Gameplay
             Content = content;
             switch (tile.Kind)
             {
-                case TileKind.Domino: BuildDominoRun(tile.Mask, kit.DominoMat); break;
+                case TileKind.Domino: BuildDominoRun(tile.Mask, kit.DominoMat); DecorateRun(tile.Mask); break;
                 case TileKind.Starter: BuildStarter(tile.Mask); break;
                 case TileKind.Switch: BuildSwitch(tile.Mask, tile.Color); break;
                 case TileKind.Gate: BuildGate(tile.Mask, tile.Color); break;
@@ -213,6 +214,34 @@ namespace DominoSpark.Gameplay
                 if (Dirs.Has(mask, d)) AddDomino(SideVec(d) * r, SideVec(d), mat, RandomDominoMesh(), d, r);
         }
 
+        /// <summary>Splitters and tri-forks get a glowing cyan Y/trident hub; corners a curved rail with chevrons.</summary>
+        private void DecorateRun(int mask)
+        {
+            int count = Dirs.PopCount(mask);
+            if (count >= 3)
+            {
+                kit.Part("HubPad", kit.DiscMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.002f, 0), Quaternion.identity, Vector3.one * 0.55f, false);
+                for (int d = 0; d < 4; d++)
+                    if (Dirs.Has(mask, d))
+                        kit.Part("Prong", kit.CubeMesh, kit.JoinGlowMat, Content, SideVec(d) * 0.25f + Vector3.up * 0.02f, Quaternion.LookRotation(SideVec(d), Vector3.up), new Vector3(0.12f, 0.02f, 0.5f), false);
+            }
+            else if (count == 2 && mask != 5 && mask != 10)
+            {
+                int a = -1, b = -1;
+                for (int d = 0; d < 4; d++) { if (!Dirs.Has(mask, d)) continue; if (a < 0) a = d; else b = d; }
+                var corner = (SideVec(a) + SideVec(b)) * 0.5f;
+                for (int k = 0; k < 5; k++)
+                {
+                    float t = (k + 0.5f) / 5f;
+                    var from = SideVec(a) * 0.5f - corner;
+                    var to = SideVec(b) * 0.5f - corner;
+                    var v = Vector3.Slerp(from, to, t);
+                    kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, corner + v * 0.72f + Vector3.up * 0.015f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, v), Vector3.up), new Vector3(0.05f, 0.03f, 0.17f), false);
+                    kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, corner + v * 0.28f + Vector3.up * 0.015f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, v), Vector3.up), new Vector3(0.05f, 0.03f, 0.08f), false);
+                }
+            }
+        }
+
         private void BuildStarter(int mask)
         {
             int d = Math.Max(0, Dirs.SingleDir(mask));
@@ -222,6 +251,8 @@ namespace DominoSpark.Gameplay
             var arrow = kit.Part("Arrow", kit.ChevronMesh, kit.ArrowMat, Content, dir * 0.27f + Vector3.up * 0.002f,
                 Quaternion.LookRotation(dir, Vector3.up), Vector3.one, false);
             arrow.name = "IgniteArrow";
+            kit.Part("EmitterBase", kit.PlateMesh, kit.HubMat, Content, dir * -0.32f + SideVec((d + 1) % 4) * 0.3f, Quaternion.identity, Vector3.one * 0.5f);
+            kit.Part("Emitter", kit.GemMesh, kit.StarterMat, Content, dir * -0.32f + SideVec((d + 1) % 4) * 0.3f + Vector3.up * 0.05f, Quaternion.identity, Vector3.one * 0.9f);
         }
 
         private void BuildSwitch(int mask, int color)
@@ -307,33 +338,48 @@ namespace DominoSpark.Gameplay
 
         private void BuildCrystal()
         {
-            kit.Part("CrystalBase", kit.SlotFrameMesh, kit.HubMat, Content, Vector3.zero, Quaternion.identity, Vector3.one * 0.45f);
-            gem = kit.Part("Crystal", kit.GemMesh, kit.CrystalMat, Content, new Vector3(0, 0.36f, 0)).transform;
+            kit.Part("Pedestal", kit.PlateMesh, kit.HubMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.5f, 2.4f, 1.5f));
+            var gemMat = Tile.Color > 0 && kit.PolarityMats != null ? kit.PolarityMats[Mathf.Clamp(Tile.Color, 0, 3)] : kit.CrystalMat;
+            gem = kit.Part("Crystal", kit.GemMesh, gemMat, Content, new Vector3(0, 0.36f, 0), Quaternion.identity, Vector3.one * 1.35f).transform;
+            gemScale = gem.localScale;
         }
 
         // ------------------------------------------------------------------
         // Rules-v2 joins. Each keeps a domino run where the wave passes through, so
         // the shared Topple animation works, and adds its own procedural ornament.
         // ------------------------------------------------------------------
+        // Join models fill most of the cell, sit raised on a plinth and read at 11x16.
+        private Transform Plinth(Material mat, float size = 0.86f)
+        {
+            return kit.Part("Plinth", kit.PlateMesh, mat, Content, Vector3.zero, Quaternion.identity, new Vector3(size / 0.46f, 1.4f, size / 0.46f)).transform;
+        }
+
+        private void Chevrons(int side, Material mat, float from = 0.12f, int count = 2)
+        {
+            var dir = SideVec(side);
+            for (int i = 0; i < count; i++)
+                kit.Part("Chevron", kit.ChevronMesh, mat, Content, dir * (from + i * 0.16f) + Vector3.up * 0.08f,
+                    Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.7f, false);
+        }
+
         private void BuildSpring(int mask)
         {
             int d = Math.Max(0, Dirs.SingleDir(mask));
             var dir = SideVec(d);
-            kit.Part("SpringBase", kit.PlateMesh, kit.JoinMat, Content, Vector3.zero, Quaternion.identity, new Vector3(1.5f, 1f, 1.5f));
-            coil = kit.Part("Spring", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.05f, 0)).transform;
-            var tilt = Quaternion.AngleAxis(-18f, Vector3.Cross(Vector3.up, dir));
-            pad = kit.Part("Ramp", kit.PadMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.3f, 0), tilt, Vector3.one).transform;
-            padBaseY = 0.3f;
-            kit.Part("Arrow", kit.ChevronMesh, kit.ArrowMat, pad, new Vector3(0, 0.026f, 0.02f), Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.8f, false);
-            // Dotted landing arc preview, three cells ahead.
-            for (int i = 1; i <= 5; i++)
+            Plinth(kit.HubMat);
+            coil = kit.Part("Spring", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.4f, 2.6f, 2.4f)).transform;
+            var tilt = Quaternion.AngleAxis(-22f, Vector3.Cross(Vector3.up, dir));
+            pad = kit.Part("Ramp", kit.PadMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.5f, 0), tilt, new Vector3(1.5f, 1f, 1.5f)).transform;
+            padBaseY = 0.5f;
+            kit.Part("Arrow", kit.ChevronMesh, kit.ArrowMat, pad, new Vector3(0, 0.03f, 0.02f), Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.9f, false);
+            for (int i = 1; i <= 6; i++)
             {
-                float u = i / 6f;
-                var at = dir * (u * 3f * BoardGridManager.CellSize) + Vector3.up * (0.4f + Mathf.Sin(u * Mathf.PI) * 1.1f);
-                kit.Part("ArcDot", kit.SparkMesh, kit.JoinGlowMat, Content, at, Quaternion.identity, Vector3.one * 0.8f, false);
+                float u = i / 7f;
+                var at = dir * (u * 3f * BoardGridManager.CellSize) + Vector3.up * (0.6f + Mathf.Sin(u * Mathf.PI) * 1.2f);
+                kit.Part("ArcDot", kit.SparkMesh, kit.JoinGlowMat, Content, at, Quaternion.identity, Vector3.one * 1.2f, false);
             }
-            var proj = kit.Part("Projectile", kit.DominoMeshes[1], kit.DominoMat, Content, new Vector3(0, 0.32f, 0) - dir * 0.08f,
-                Quaternion.LookRotation(dir, Vector3.up), Vector3.one);
+            var proj = kit.Part("Projectile", kit.DominoMeshes[1], kit.DominoMat, Content, new Vector3(0, 0.53f, 0) - dir * 0.08f,
+                Quaternion.LookRotation(dir, Vector3.up), Vector3.one * 0.8f);
             projectile = proj.transform;
             projectileBase = projectile.localPosition;
             projectileRot = projectile.localRotation;
@@ -341,78 +387,103 @@ namespace DominoSpark.Gameplay
 
         private void BuildOverpass()
         {
-            // Ground channel runs N-S; the arched glass-and-gold bridge carries E-W.
-            BuildDominoRun(5, kit.DominoMat);
-            for (int side = -1; side <= 1; side += 2)
+            // Recessed channel under a raised glass-and-gold arch.
+            kit.Part("Channel", kit.CubeMesh, kit.AbyssMat, Content, new Vector3(0, 0.004f, 0), Quaternion.identity, new Vector3(0.34f, 0.01f, 0.96f), false);
+            for (int k = 0; k < 7; k++)
             {
-                kit.Part("Pier", kit.PylonMesh, kit.JoinMat, Content, new Vector3(side * 0.42f, 0f, 0.3f));
-                kit.Part("Pier", kit.PylonMesh, kit.JoinMat, Content, new Vector3(side * 0.42f, 0f, -0.3f));
-                kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, new Vector3(0f, 0.62f, side * 0.3f), Quaternion.identity, new Vector3(0.96f, 0.04f, 0.04f));
+                float a = Mathf.Lerp(-80f, 80f, k / 6f) * Mathf.Deg2Rad;
+                var pos = new Vector3(Mathf.Sin(a) * 0.44f, Mathf.Cos(a) * 0.5f, 0f);
+                foreach (float z in new[] { -0.3f, 0.3f })
+                    kit.Part("Arch", kit.CubeMesh, kit.JoinMat, Content, pos + new Vector3(0, 0, z), Quaternion.Euler(0, 0, -a * Mathf.Rad2Deg), new Vector3(0.14f, 0.06f, 0.06f));
             }
-            kit.Part("Deck", kit.CubeMesh, kit.GlassMat, Content, new Vector3(0f, 0.36f, 0f), Quaternion.identity, new Vector3(0.96f, 0.04f, 0.62f), false);
+            kit.Part("Deck", kit.CubeMesh, kit.GlassMat, Content, new Vector3(0f, 0.5f, 0f), Quaternion.identity, new Vector3(0.5f, 0.04f, 0.62f), false);
+            kit.Part("DeckGlow", kit.CubeMesh, kit.JoinGlowMat, Content, new Vector3(0f, 0.53f, 0f), Quaternion.identity, new Vector3(0.5f, 0.01f, 0.08f), false);
+            for (int s2 = 1; s2 < 4; s2 += 2) Chevrons(s2, kit.ArrowMat, 0.3f, 1);
+            for (int s2 = 0; s2 < 4; s2 += 2) Chevrons(s2, kit.JoinGlowMat, 0.3f, 1);
         }
 
         private void BuildCapacitor(int mask)
         {
-            BuildDominoRun(mask, kit.DominoMat);
-            coil = kit.Part("Coil", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0.3f, 0f, 0.3f), Quaternion.identity, new Vector3(0.8f, 1.6f, 0.8f)).transform;
-            kit.Part("Dome", kit.GemMesh, kit.GlassMat, Content, new Vector3(0.3f, 0.1f, 0.3f), Quaternion.identity, new Vector3(1.2f, 1.3f, 1.2f), false);
-            ring = kit.Part("ChargeRing", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.005f, 0), Quaternion.identity, Vector3.one * 1.2f, false).transform;
+            Plinth(kit.HubMat);
+            coil = kit.Part("Coil", kit.CoilMesh, kit.JoinMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(1.8f, 2.2f, 1.8f)).transform;
+            kit.Part("Dome", kit.GemMesh, kit.GlassMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(2.0f, 1.3f, 2.0f), false);
+            ring = kit.Part("ChargeRing", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, Vector3.one * 1.25f, false).transform;
+            for (int d = 0; d < 4; d++) if (Dirs.Has(mask, d)) Chevrons(d, kit.ArrowMat, 0.34f, 1);
         }
 
         private void BuildPortal(int mask)
         {
             int d = Math.Max(0, Dirs.SingleDir(mask));
-            pad = kit.Part("Vortex", kit.DiscMesh, kit.PortalMat, Content, Vector3.zero).transform;
-            ring = kit.Part("Swirl", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, Vector3.one * 0.85f, false).transform;
-            kit.Part("Exit", kit.ChevronMesh, kit.ArrowMat, Content, new Vector3(0, 0.08f, 0) + SideVec(d) * 0.28f, Quaternion.LookRotation(SideVec(d), Vector3.up), Vector3.one * 0.7f, false);
-            AddDomino(SideVec(d) * 0.22f, SideVec(d), kit.DominoMat, RandomDominoMesh(), d, 0.22f);
+            pad = kit.Part("Vortex", kit.DiscMesh, kit.PortalMat, Content, Vector3.zero, Quaternion.identity, Vector3.one * 1.15f).transform;
+            ring = kit.Part("Swirl", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.08f, 0), Quaternion.identity, Vector3.one * 1.0f, false).transform;
+            for (int k = 0; k < 6; k++)
+            {
+                float a = k * 60f * Mathf.Deg2Rad;
+                kit.Part("Mote", kit.SparkMesh, kit.JoinGlowMat, ring, new Vector3(Mathf.Cos(a) * 0.28f, 0.06f + k * 0.03f, Mathf.Sin(a) * 0.28f), Quaternion.identity, Vector3.one * 1.4f, false);
+            }
+            kit.Part("Exit", kit.ChevronMesh, kit.ArrowMat, Content, new Vector3(0, 0.09f, 0) + SideVec(d) * 0.3f, Quaternion.LookRotation(SideVec(d), Vector3.up), Vector3.one * 0.8f, false);
         }
 
         private void BuildPrism(int mask, int color)
         {
-            BuildDominoRun(mask, kit.DominoMat);
+            Plinth(kit.HubMat, 0.7f);
             var mat = kit.PolarityMats[Mathf.Clamp(color, 0, 3)];
-            gem = kit.Part("Prism", kit.GemMesh, mat, Content, new Vector3(0.3f, 0.12f, -0.3f), Quaternion.Euler(0, 30f, 0), new Vector3(0.9f, 0.9f, 0.9f)).transform;
-            kit.Part("PrismBase", kit.PlateMesh, kit.JoinMat, Content, new Vector3(0.3f, 0f, -0.3f), Quaternion.identity, Vector3.one * 0.6f);
+            gem = kit.Part("Prism", kit.GemMesh, mat, Content, new Vector3(0, 0.36f, 0), Quaternion.Euler(0, 30f, 0), new Vector3(1.9f, 1.5f, 1.9f)).transform;
+            gemScale = gem.localScale;
+            for (int d = 0; d < 4; d++) if (Dirs.Has(mask, d)) Chevrons(d, kit.ArrowMat, 0.36f, 1);
         }
 
         private void BuildOverdrive(int mask)
         {
-            BuildDominoRun(mask, kit.DominoMat);
             int a = Dirs.Has(mask, 0) ? 0 : 1;
             var along = SideVec(a);
             var across = SideVec((a + 1) % 4);
+            kit.Part("Bed", kit.CubeMesh, kit.HubMat, Content, new Vector3(0, 0.03f, 0), Quaternion.LookRotation(along, Vector3.up), new Vector3(0.7f, 0.06f, 0.96f));
             for (int side = -1; side <= 1; side += 2)
-                kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, across * (side * 0.33f) + Vector3.up * 0.03f,
-                    Quaternion.LookRotation(along, Vector3.up), new Vector3(0.05f, 0.06f, 0.96f));
-            for (int i = -1; i <= 1; i++)
-                kit.Part("Bolt", kit.ChevronMesh, kit.JoinAccentMat, Content, along * (i * 0.3f) + across * 0.33f + Vector3.up * 0.07f,
-                    Quaternion.LookRotation(along, Vector3.up), Vector3.one * 0.35f, false);
+                kit.Part("Rail", kit.CubeMesh, kit.JoinMat, Content, across * (side * 0.3f) + Vector3.up * 0.09f,
+                    Quaternion.LookRotation(along, Vector3.up), new Vector3(0.08f, 0.1f, 0.98f));
+            // Lightning zig-zag down the middle.
+            for (int i = 0; i < 4; i++)
+                kit.Part("Bolt", kit.CubeMesh, kit.JoinAccentMat, Content, along * (-0.3f + i * 0.2f) + across * (i % 2 == 0 ? -0.06f : 0.06f) + Vector3.up * 0.08f,
+                    Quaternion.LookRotation(along, Vector3.up) * Quaternion.Euler(0, i % 2 == 0 ? 35f : -35f, 0), new Vector3(0.05f, 0.03f, 0.26f), false);
+            Chevrons(a, kit.ArrowMat, 0.2f, 1);
+            Chevrons(Dirs.Opp[a], kit.ArrowMat, 0.2f, 1);
         }
 
         private void BuildCracked()
         {
             BuildStone();
-            stone.localScale = new Vector3(0.92f, 0.8f, 0.92f);
-            kit.Part("Fissure", kit.CubeMesh, kit.JoinGlowMat, stone, new Vector3(0f, 0.53f, 0f), Quaternion.Euler(0, -25f, 0), new Vector3(0.6f, 0.015f, 0.03f), false);
+            stone.localScale = new Vector3(0.95f, 0.85f, 0.95f);
+            for (int k = 0; k < 3; k++)
+                kit.Part("Fissure", kit.CubeMesh, kit.JoinGlowMat, stone, new Vector3(-0.15f + k * 0.15f, 0.57f, 0f), Quaternion.Euler(0, -40f + k * 50f, 0), new Vector3(0.45f, 0.02f, 0.035f), false);
         }
 
         private void BuildPulse(int mask)
         {
-            BuildDominoRun(mask, kit.DominoMat);
-            ring = kit.Part("Shockwave", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.01f, 0), Quaternion.identity, Vector3.one * 1.1f, false).transform;
+            Plinth(kit.HubMat, 0.6f);
+            kit.Part("Core", kit.GemMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, new Vector3(1.0f, 0.8f, 1.0f));
+            ring = kit.Part("Shockwave", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, Vector3.one * 1.3f, false).transform;
+            kit.Part("Shockwave2", kit.RingMesh, kit.JoinGlowMat, Content, new Vector3(0, 0.1f, 0), Quaternion.identity, Vector3.one * 0.85f, false);
             int a = Dirs.Has(mask, 0) ? 0 : 1;
-            var across = SideVec((a + 1) % 4);
-            for (int side = -1; side <= 1; side += 2)
-                kit.Part("Emitter", kit.PadMesh, kit.JoinAccentMat, Content, across * (side * 0.36f) + Vector3.up * 0.03f, Quaternion.identity, new Vector3(0.35f, 1f, 0.7f));
+            Chevrons((a + 1) % 4, kit.JoinGlowMat, 0.3f, 1);
+            Chevrons((a + 3) % 4, kit.JoinGlowMat, 0.3f, 1);
+            Chevrons(a, kit.ArrowMat, 0.3f, 1);
         }
 
         private void BuildTurntable(int mask)
         {
-            plate = kit.Part("Dial", kit.DiscMesh, kit.JoinMat, Content, Vector3.zero, Quaternion.identity, Vector3.one * 1.15f).transform;
-            ring = kit.Part("CyanRing", kit.RingMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.06f, 0), Quaternion.identity, Vector3.one * 1.1f, false).transform;
-            BuildDominoRun(mask, kit.DominoMat);
+            plate = kit.Part("Dial", kit.DiscMesh, kit.JoinMat, Content, Vector3.zero, Quaternion.identity, Vector3.one * 1.2f).transform;
+            for (int k = 0; k < 12; k++)
+            {
+                float ang = k * 30f;
+                var dir = Quaternion.Euler(0, ang, 0) * Vector3.forward;
+                kit.Part("Tooth", kit.CubeMesh, kit.JoinMat, plate, dir * 0.47f + Vector3.up * 0.03f, Quaternion.Euler(0, ang, 0), new Vector3(0.08f, 0.06f, 0.08f));
+            }
+            ring = kit.Part("CyanRing", kit.RingMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.07f, 0), Quaternion.identity, Vector3.one * 0.9f, false).transform;
+            int a = Dirs.Has(mask, 0) ? 0 : 1;
+            kit.Part("Bar", kit.CubeMesh, kit.JoinAccentMat, Content, new Vector3(0, 0.1f, 0), Quaternion.LookRotation(SideVec(a), Vector3.up), new Vector3(0.1f, 0.04f, 0.7f), false);
+            Chevrons(a, kit.ArrowMat, 0.36f, 1);
+            Chevrons(Dirs.Opp[a], kit.ArrowMat, 0.36f, 1);
         }
 
         private void BuildCrown()
@@ -488,7 +559,7 @@ namespace DominoSpark.Gameplay
                 fuseSpark.gameObject.SetActive(false);
             }
             if (stone != null) { stone.gameObject.SetActive(true); stone.localScale = Vector3.one; }
-            if (gem != null) { gem.gameObject.SetActive(true); gem.localScale = Vector3.one; }
+            if (gem != null) { gem.gameObject.SetActive(true); gem.localScale = gemScale; }
             if (crownOrnament != null) { crownOrnament.localPosition = new Vector3(0, 0.74f, 0); crownOrnament.localScale = Vector3.one; }
             for (int i = 0; i < lasers.Count; i++) lasers[i].localScale = new Vector3(0.025f, 0.11f, 0.8f);
             foreach (var py in pylons) py.localPosition = new Vector3(py.localPosition.x, 0f, py.localPosition.z);
@@ -710,7 +781,7 @@ namespace DominoSpark.Gameplay
                 if (now >= shatterAt)
                 {
                     float u = (now - shatterAt) / 0.08f;
-                    gem.localScale = Vector3.one * Mathf.Max(0f, 1f + u * 0.4f - u * u * 1.4f);
+                    gem.localScale = gemScale * Mathf.Max(0f, 1f + u * 0.4f - u * u * 1.4f);
                     if (u >= 1f) gem.gameObject.SetActive(false);
                 }
             }

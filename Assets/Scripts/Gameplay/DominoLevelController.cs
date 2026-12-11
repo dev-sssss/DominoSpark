@@ -449,6 +449,12 @@ namespace DominoSpark.Gameplay
             Progress.Data.SelectedEnvironment = BoardEnvironment.GoldenTerrace.Id;
             Progress.Save();
             ApplyTheme();
+            // Tile and join materials are chosen when the board is built, so rebuild it.
+            if (State == LevelState.Building && Level != null)
+            {
+                StartLevel(Level.Id);
+                Hud.ShowShop(Progress);
+            }
             Hud.RefreshShop();
         }
 

@@ -153,6 +153,13 @@ class GeneratedTiers(unittest.TestCase):
             want = (7, 12, 3) if n <= 55 else (9, 14, 4) if n <= 80 else (11, 16, 5)
             self.assertEqual((l["w"], l["h"], len(l["slots"])), want, n)
             self.assertTrue(self.V2 & set(l["joins"]), n)
+            b = g.level_board(l)
+            kinds = {k for k in b.kind if k in g.OBSTACLE_KINDS}
+            kinds |= {k for k, m in g.level_tray(l) if k in g.OBSTACLE_KINDS}
+            if any(k == DOMINO and m == 0xF for k, m in g.level_tray(l)) or \
+                    any(k == DOMINO and m == 0xF for k, m in zip(b.kind, b.mask)):
+                kinds.add("trifork")
+            self.assertGreaterEqual(len(kinds), 3, n)
 
     def test_showcase_levels_have_their_mechanics(self):
         for n, (title, req, splits, fire) in g.SHOWCASE.items():

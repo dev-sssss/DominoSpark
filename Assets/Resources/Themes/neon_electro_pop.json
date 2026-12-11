@@ -19,7 +19,7 @@
     "sun": "#C8B8FF", "ambientSky": "#4A2C8C", "ambientEquator": "#321A60", "ambientGround": "#0A0618"
   },
   "material": {
-    "dominoMetallic": 0.6, "dominoSmoothness": 0.92, "dominoEmission": 0.06,
+    "dominoMetallic": 0.6, "dominoSmoothness": 0.92, "dominoEmission": 0.3,
     "tileSmoothness": 0.85, "joinMetallic": 0.4, "joinSmoothness": 0.95, "joinEmission": 1.6,
     "transparency": 0.0, "rimGlow": 0.8, "sunIntensity": 0.9, "sunPitch": 60, "sunYaw": -30
   },

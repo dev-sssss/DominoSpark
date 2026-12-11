@@ -632,7 +632,7 @@ namespace DominoSpark.Visuals
             ShelfMat, ParticleMat, TrailMat, SparkMat, FailMat, CharredMat;
         public Material[] GateMats, LaserMats;
         // Rules-v2 joins, board frame and polarity, all driven by the active ThemeDefinition.
-        public Material JoinMat, JoinAccentMat, JoinGlowMat, FrameMat, PortalMat, GlassMat;
+        public Material JoinMat, JoinAccentMat, JoinGlowMat, FrameMat, PortalMat, GlassMat, FloorGlassAMat, FloorGlassBMat;
         public Material[] PolarityMats;
         public ThemeDefinition Theme { get; private set; }
         public Mesh RingMesh, DiscMesh;
@@ -691,14 +691,11 @@ namespace DominoSpark.Visuals
             GemMesh = MeshKit.Gem(0.17f, 0.42f);
             CrownMesh = MeshKit.Crown(0.13f, 0.07f, 0.09f, 5);
             CoilMesh = MeshKit.Coil(0.12f, 0.018f, 0.16f, 3.5f);
-            BarrelMesh = MeshKit.Lathe(new[]
-            {
-                new Vector2(0.15f, 0f), new Vector2(0.175f, 0.08f), new Vector2(0.185f, 0.19f),
-                new Vector2(0.175f, 0.30f), new Vector2(0.15f, 0.38f),
-            }, 18, true, true, "Barrel");
+            // Round cartoon bomb body.
+            BarrelMesh = MeshKit.Lathe(new[] { new Vector2(0.001f, 0.000f), new Vector2(0.063f, 0.010f), new Vector2(0.119f, 0.038f), new Vector2(0.163f, 0.082f), new Vector2(0.191f, 0.138f), new Vector2(0.201f, 0.200f), new Vector2(0.191f, 0.262f), new Vector2(0.163f, 0.318f), new Vector2(0.119f, 0.362f), new Vector2(0.063f, 0.390f), new Vector2(0.001f, 0.400f) }, 20, false, false, "Bomb");
             BandMesh = MeshKit.Lathe(new[] { new Vector2(0.188f, 0f), new Vector2(0.188f, 0.03f) }, 18, false, false, "Band");
             FuseMesh = MeshKit.Cylinder(0.014f, 0.16f, 6, "Fuse");
-            StoneMesh = MeshKit.BeveledBox(new Vector3(0.78f, 0.52f, 0.78f), 0.09f, 2, new Vector3(0, 0.26f, 0), -1, "Stone");
+            StoneMesh = MeshKit.BeveledBox(new Vector3(0.8f, 0.56f, 0.8f), 0.2f, 3, new Vector3(0, 0.26f, 0), -1, "Stone");
             ChunkMesh = MeshKit.BeveledBox(new Vector3(0.2f, 0.16f, 0.18f), 0.04f, 1, Vector3.zero, -1, "Chunk");
             ChevronMesh = MeshKit.Chevron(0.3f, 0.34f, 0.07f, 0.02f);
             QuadMesh = MeshKit.Quad(1f, 1f);
@@ -747,6 +744,8 @@ namespace DominoSpark.Visuals
             FrameMat = MaterialKit.Lit(t.Lit, false);
             PortalMat = MaterialKit.Lit(t.LitEmissive, true);
             GlassMat = MaterialKit.Additive(t.Additive);
+            FloorGlassAMat = MaterialKit.Additive(t.Additive);
+            FloorGlassBMat = MaterialKit.Additive(t.Additive);
             PolarityMats = new Material[4];
             for (int i = 0; i < PolarityMats.Length; i++) PolarityMats[i] = MaterialKit.Lit(t.LitEmissive, true);
             dotTex = TextureKit.SoftDot();
@@ -785,7 +784,7 @@ namespace DominoSpark.Visuals
             MaterialKit.SetUnlit(SlotGlowMat, Environment.SlotGlow * 0.9f);
             MaterialKit.SetLit(StoneMat, new Color(0.47f, 0.45f, 0.48f), 0f, 0.15f, Color.black);
             MaterialKit.SetLit(CrystalMat, Environment.Crystal, 0.2f, 0.95f, Environment.Crystal * 0.9f);
-            MaterialKit.SetLit(BarrelMat, new Color(0.86f, 0.17f, 0.15f), 0.05f, 0.55f, Color.black);
+            MaterialKit.SetLit(BarrelMat, new Color(0.10f, 0.10f, 0.13f), 0.3f, 0.8f, Color.black);
             MaterialKit.SetLit(BandMat, new Color(1f, 0.78f, 0.3f), 0.9f, 0.8f, Color.black);
             MaterialKit.SetLit(FuseMat, new Color(0.22f, 0.18f, 0.16f), 0f, 0.2f, Color.black);
             MaterialKit.SetLit(MetalMat, new Color(0.78f, 0.80f, 0.84f), 0.9f, 0.7f, Color.black);
@@ -820,7 +819,14 @@ namespace DominoSpark.Visuals
             MaterialKit.SetLit(JoinMat, metal, m.joinMetallic, joinSmooth, metal * (joinGlow * m.joinEmission));
             MaterialKit.SetLit(JoinAccentMat, accent, 0.2f, 0.9f, accent * (0.6f + m.joinEmission));
             MaterialKit.SetUnlit(JoinGlowMat, new Color(accent.r, accent.g, accent.b, 0.55f + m.rimGlow * 0.4f));
-            MaterialKit.SetLit(FrameMat, theme.C(p.frame), m.joinMetallic * 0.2f, m.tileSmoothness, Color.black);
+            // The frame shows through the hairline gaps between tiles, so a glowing frame
+            // (neon) draws grid lines; a matte one (toybox) reads as the wooden tray.
+            var frame = theme.C(p.frame);
+            MaterialKit.SetLit(FrameMat, frame, m.joinMetallic * 0.2f, m.tileSmoothness, frame * (m.rimGlow * 1.6f));
+            var ta = theme.C(p.tileA);
+            var tb = theme.C(p.tileB);
+            MaterialKit.SetUnlit(FloorGlassAMat, new Color(ta.r, ta.g, ta.b, 0.5f));
+            MaterialKit.SetUnlit(FloorGlassBMat, new Color(tb.r, tb.g, tb.b, 0.42f));
             var portal = theme.C(p.polarityMagenta);
             MaterialKit.SetLit(PortalMat, portal, 0.3f, 0.9f, portal * 1.2f);
             MaterialKit.SetUnlit(GlassMat, new Color(1f, 1f, 1f, 0.18f + m.transparency * 0.3f));
@@ -894,6 +900,8 @@ namespace DominoSpark.Visuals
                     continue;
                 }
                 var mat = t.Kind == TileKind.Slot ? SlotFloorMat : MaterialForFloor(x, y);
+                if (t.Kind != TileKind.Slot && Theme != null && Theme.style.tileBevel == "glass")
+                    mat = ((x + y) & 1) == 0 ? FloorGlassAMat : FloorGlassBMat;
                 Part("Floor", FloorMesh, mat, root, pos, Quaternion.identity, Vector3.one, false);
                 if (t.Kind == TileKind.Slot)
                 {

@@ -1313,7 +1313,7 @@ def decorate(rng, lay, p, phase):
             pool = [m for m, lv in MECH_INTRO.items() if n >= lv]
             for i in range(p["extra_mechs"]):
                 # The first extra join is mandatory so every tier level has at least one.
-                want.append((rng.choice(pool), i == 0))
+                want.append((rng.choice(pool), i < 2))
         lay.want = want
     for mech, required in lay.want:
         if (mech in PRE_CROWN) != (phase == "pre"):
@@ -1587,6 +1587,50 @@ def join_counts(board, tray):
     return dict(sorted(out.items()))
 
 
+OBSTACLE_KINDS = frozenset({VOID, STONE, CRACKED, FIRECRACKER, BOOSTER, GATE, SPRING,
+                            OVERPASS, CAPACITOR, PORTAL, PRISM, OVERDRIVE, PULSE,
+                            TURNTABLE})
+
+
+def obstacle_types(lay):
+    """Distinct join / obstacle types besides plain dominoes (tri-fork counts)."""
+    out = {k for k in lay.kind if k in OBSTACLE_KINDS}
+    if any(k == DOMINO and m == 0xF for k, m in zip(lay.kind, lay.mask)):
+        out.add("trifork")
+    return out
+
+
+def add_chasms(rng, lay):
+    """Carve dark chasm clusters into open floor so big boards read as islands."""
+    w, h = lay.w, lay.h
+
+    def lonely(c):
+        if lay.kind[c] != EMPTY or lay.occ[c]:
+            return False
+        for d in range(4):
+            nb = _neighbor(w, h, c, d)
+            if nb >= 0 and lay.kind[nb] not in (EMPTY, VOID):
+                return False
+        return True
+
+    cells = [c for c in range(w * h) if lonely(c)]
+    rng.shuffle(cells)
+    clusters = 0
+    for c in cells:
+        if clusters >= 2 + (w * h) // 60:
+            break
+        if not lonely(c):
+            continue
+        lay.kind[c] = VOID
+        size = 1
+        for d in rng.sample(range(4), 4):
+            nb = _neighbor(w, h, c, d)
+            if size < 4 and nb >= 0 and lonely(nb):
+                lay.kind[nb] = VOID
+                size += 1
+        clusters += 1
+
+
 def generate_level(n):
     rng = random.Random(BASE_SEED * 1000003 + n)
     for attempt in range(600):
@@ -1607,6 +1651,10 @@ def generate_level(n):
         if p["tier"] is None:
             trim_layout(lay)
         erode_edges(rng, lay)
+        if p["tier"] is not None:
+            add_chasms(rng, lay)
+            if len(obstacle_types(lay)) < 3:
+                continue
         for _ in range(8):
             lvl = carve_and_verify(rng, lay, p)
             if lvl is not None:
