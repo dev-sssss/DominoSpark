@@ -95,7 +95,8 @@ namespace DominoSpark.Gameplay
             ground.size = new Vector3(Board.Width * CellSize + 2f, 0.1f, Board.Height * CellSize + 2f);
 
             float halfW = Board.Width * CellSize * 0.5f, halfH = Board.Height * CellSize * 0.5f;
-            var b = new Bounds(new Vector3(0f, 0.2f, 0f), new Vector3(halfW * 2f, 0.9f, halfH * 2f));
+            // Include the rounded frame so it never touches the screen edge.
+            var b = new Bounds(new Vector3(0f, 0.2f, 0f), new Vector3(halfW * 2f + 0.9f, 0.9f, halfH * 2f + 0.6f));
             WorldBounds = b;
         }
 

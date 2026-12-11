@@ -37,7 +37,7 @@ namespace DominoSpark.UI
         private RectTransform safe, overlay, topBar, bottomBar;
         private Text levelLabel, coinsLabel, bridgesLabel, toastLabel, speedHint;
         private GameObject hintAdBadge;
-        private bool cascadeMode;
+        private bool cascadeMode, hintAvailable = true;
         private Image[] bestStars;
         private UiKit.ButtonRefs ignite, resetBtn, bridgeBtn;
         private Image igniteGlow;
@@ -451,7 +451,8 @@ namespace DominoSpark.UI
 
         public void SetPlaceBridgeAvailable(bool available)
         {
-            bridgeBtn.Button.interactable = available;
+            hintAvailable = available;
+            bridgeBtn.Button.interactable = available && !cascadeMode;
             failHintBtn.Button.interactable = available;
         }
 
@@ -463,7 +464,7 @@ namespace DominoSpark.UI
             bottomGroup.interactable = visible;
             bottomGroup.blocksRaycasts = visible;
             resetBtn.Button.interactable = !cascadeMode;
-            bridgeBtn.Button.interactable = !cascadeMode && bridgeBtn.Button.interactable;
+            bridgeBtn.Button.interactable = !cascadeMode && hintAvailable;
             resetBtn.Rect.GetComponent<Image>().color = cascadeMode ? new Color(UiPalette.Ink.r, UiPalette.Ink.g, UiPalette.Ink.b, 0.45f) : UiPalette.Ink;
             if (cascadeMode)
             {

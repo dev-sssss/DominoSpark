@@ -40,6 +40,7 @@ namespace DominoSpark.Gameplay
         private readonly Dictionary<TileMechanism, Vector3> homes = new Dictionary<TileMechanism, Vector3>();
         private readonly Dictionary<TileMechanism, Vector3> targets = new Dictionary<TileMechanism, Vector3>();
         private Transform root;
+        private GameObject ghost;
         private GameObject shelf;
 
         private TileMechanism pressed, dragging, selected;
@@ -104,6 +105,7 @@ namespace DominoSpark.Gameplay
             CancelDrag();
             if (root != null) Destroy(root.gameObject);
             root = null;
+            ghost = null;
             shelf = null;
             pieces.Clear();
             homes.Clear();
@@ -392,10 +394,29 @@ namespace DominoSpark.Gameplay
             if (slot != hoverSlot && slot >= 0 && valid) HapticsService.Light();
             hoverSlot = valid ? slot : -1;
             Board.SetHover(hoverSlot, valid);
+            ShowGhost(hoverSlot);
+        }
+
+        /// <summary>Translucent footprint where the dragged join would land.</summary>
+        private void ShowGhost(int slot)
+        {
+            if (slot < 0 || root == null)
+            {
+                if (ghost != null) ghost.SetActive(false);
+                return;
+            }
+            if (ghost == null)
+            {
+                var kit = Board.Builder;
+                ghost = kit.Part("GhostPreview", kit.FloorMesh, kit.GlassMat, root, Vector3.zero, Quaternion.identity, new Vector3(0.92f, 0.4f, 0.92f), false);
+            }
+            ghost.SetActive(true);
+            ghost.transform.localPosition = SlotPos(slot) + Vector3.up * 0.06f;
         }
 
         private void EndDrag(Vector2 screen)
         {
+            ShowGhost(-1);
             var piece = dragging;
             dragging = null;
             Board.SetHover(-1, false);
@@ -432,6 +453,7 @@ namespace DominoSpark.Gameplay
                 else MoveHome(dragging);
             }
             if (Board != null) Board.SetHover(-1, false);
+            ShowGhost(-1);
             dragging = null;
             pressed = null;
             selected = null;
