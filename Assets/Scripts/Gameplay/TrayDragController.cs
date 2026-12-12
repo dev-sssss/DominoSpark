@@ -65,20 +65,32 @@ namespace DominoSpark.Gameplay
 
             int n = level.Tray.Length;
             float shelfZ = -(level.Height * BoardGridManager.CellSize * 0.5f) - ShelfGap;
+            // Narrow (tall) boards: when one row of pieces would be wider than the board,
+            // the dock uses two rows so the camera does not have to zoom out for it.
+            int rows = LookSettings.Compact && n * 0.95f > level.Width + 0.6f ? 2 : 1;
+            int perRow = (n + rows - 1) / rows;
+            const float rowGap = 1.2f;
             // Larger boards leave room for a bigger dock: pieces grow up to ~1.15 cells so each
             // join's miniature reads clearly, like the mockups.
-            spacing = Mathf.Clamp((level.Width - 0.5f) / Mathf.Max(1, n), Spacing, Spacing * 1.4f);
+            // The compact look packs a single row a little tighter before falling back to two rows.
+            float minSpacing = LookSettings.Compact ? 0.95f : Spacing;
+            spacing = Mathf.Clamp((level.Width - 0.5f) / Mathf.Max(1, perRow), minSpacing, Spacing * 1.4f);
             dockScale = Mathf.Min(1.15f, DockScale * spacing / Spacing);
-            float width = Mathf.Max(3f, n * spacing + 0.5f);
-            var shelfCentre = new Vector3(0f, -0.06f, shelfZ);
-            shelf = kit.BuildShelf(root, shelfCentre, width, Mathf.Min(1.6f, 1.25f * dockScale / DockScale));
-            ShelfBounds = new Bounds(new Vector3(0f, 0.3f, shelfZ), new Vector3(width, 1.1f, 1.3f * dockScale / DockScale));
+            float width = Mathf.Max(3f, perRow * spacing + 0.5f);
+            float midZ = shelfZ - (rows - 1) * rowGap * 0.5f;
+            var shelfCentre = new Vector3(0f, -0.06f, midZ);
+            float depth = Mathf.Min(1.6f, 1.25f * dockScale / DockScale) + (rows - 1) * rowGap;
+            shelf = kit.BuildShelf(root, shelfCentre, width, depth);
+            ShelfBounds = new Bounds(new Vector3(0f, 0.3f, midZ), new Vector3(width, 1.1f, 1.3f * dockScale / DockScale + (rows - 1) * rowGap));
 
             for (int i = 0; i < n; i++)
             {
                 var piece = level.Tray[i];
-                var home = new Vector3((i - (n - 1) * 0.5f) * spacing, -0.06f, shelfZ);
+                int row = i / perRow, col = i % perRow;
+                int inRow = row < rows - 1 ? perRow : n - perRow * (rows - 1);
+                var home = new Vector3((col - (inRow - 1) * 0.5f) * spacing, -0.06f, shelfZ - row * rowGap);
                 var mech = kit.BuildTile(piece.ToTile(), root, home, $"Tray_{i}_{piece}");
+                mech.AddBridgeDeck();
                 mech.Cell = -1;
                 MakeStatic(mech);
                 mech.transform.localScale = Vector3.one * dockScale;
@@ -204,6 +216,27 @@ namespace DominoSpark.Gameplay
                 SetMask(pick, step.Mask);
                 pick.SetLocked(true);
                 Celebrate(pick);
+                Changed();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Development builds only: turns one placed solution piece a quarter turn so the
+        /// cascade breaks there (used to check the fail replay).
+        /// </summary>
+        public bool DevBreakOne(LevelDefinition level)
+        {
+            for (int i = level.Solution.Length - 1; i >= 0; i--)
+            {
+                var step = level.Solution[i];
+                var p = Board.PieceInSlot(step.Slot);
+                if (p == null) continue;
+                int m = Dirs.RotateCW(step.Mask, 1);
+                if (m == step.Mask) continue;
+                p.SetLocked(false);
+                SetMask(p, m);
                 Changed();
                 return true;
             }

@@ -74,8 +74,30 @@ namespace DominoSpark.Gameplay
             if (Director.Fx == null) Director.Fx = Fx;
             if (Director.CameraTracker == null) Director.CameraTracker = CameraTracker;
             if (Tray.Cam == null && CameraTracker != null) Tray.Cam = CameraTracker.Cam;
+            if (CameraTracker != null) CameraTracker.Pitch = LookSettings.CameraPitch;
 
             var text = LevelFile != null ? LevelFile : Resources.Load<TextAsset>(LevelResource);
+            // Development builds only: `-dsshowcase` opens the kit showcase level (Resources/Levels/kit_showcase.json).
+            if (Debug.isDebugBuild && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dsshowcase") >= 0)
+            {
+                var showcase = Resources.Load<TextAsset>("Levels/kit_showcase");
+                if (showcase != null) { text = showcase; Debug.Log("Domino Spark: kit showcase level"); }
+            }
+            // Development builds only: `-dsplaytest` opens the playtest pack (Resources/Levels/playtest.json).
+            bool playtest = false;
+            // The choice sticks (PlayerPrefs) so relaunching from the home screen keeps the pack; -dsnoplaytest clears it.
+            var cli = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(cli, "-dsplaytest") >= 0) PlayerPrefs.SetInt("ds_playtest", 1);
+            if (System.Array.IndexOf(cli, "-dsnoplaytest") >= 0) PlayerPrefs.SetInt("ds_playtest", 0);
+            if (System.Array.IndexOf(cli, "-dslookold") >= 0) LookSettings.Compact = false;
+            if (System.Array.IndexOf(cli, "-dslooknew") >= 0) LookSettings.Compact = true;
+            if (CameraTracker != null) CameraTracker.Pitch = LookSettings.CameraPitch;
+            if (Debug.isDebugBuild && PlayerPrefs.GetInt("ds_playtest", 0) == 1)
+            {
+                // The compact look plays the tall-board versions of the same three levels.
+                var pack = Resources.Load<TextAsset>(LookSettings.Compact ? "Levels/playtest2" : "Levels/playtest");
+                if (pack != null) { text = pack; playtest = true; Debug.Log("Domino Spark: playtest pack"); }
+            }
             if (text == null)
             {
                 Debug.LogError("Domino Spark: level file Resources/" + LevelResource + ".json is missing. Run Tools/generate_domino_levels.py.");
@@ -103,11 +125,13 @@ namespace DominoSpark.Gameplay
             HapticsService.Enabled = Progress.Data.HapticsOn;
             if (Sound != null) Sound.Muted = !Progress.Data.SoundOn;
             Hud.SetCoins(Progress.Data.Coins, false);
-            int startLevel = Progress.Data.CurrentLevel;
+            int startLevel = playtest ? 1 : Progress.Data.CurrentLevel;
             if (Debug.isDebugBuild) ReadDevArgs(ref startLevel);
             ApplyTheme();
             StartLevel(Mathf.Clamp(startLevel, 1, Catalog.Count));
             Remote.RequestCheck("start");
+            if (Debug.isDebugBuild && Array.IndexOf(Environment.GetCommandLineArgs(), "-dsautosolve") >= 0)
+                StartCoroutine(DevAutoSolve());
         }
 
         private void OnRemoteLevelsAdded(System.Collections.Generic.List<LevelDefinition> levels)
@@ -175,6 +199,12 @@ namespace DominoSpark.Gameplay
                 Progress.Save();
                 if (Sound != null) Sound.Muted = !on;
                 Hud.SetSettings(Progress.Data.SoundOn, Progress.Data.HapticsOn);
+            };
+            Hud.LookToggled += () =>
+            {
+                // Development builds: flip old/new board look and reload so everything rebuilds.
+                LookSettings.Compact = !LookSettings.Compact;
+                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
             };
             Hud.HapticsToggled += on =>
             {
@@ -288,6 +318,28 @@ namespace DominoSpark.Gameplay
                 if (occupant == null || !occupant.Locked) return true;
             }
             return false;
+        }
+
+        // Development builds only: `-dsautosolve` places every verified solution piece one by one,
+        // then ignites, logging DSDEMO markers so a capture script can screenshot each stage.
+        private System.Collections.IEnumerator DevAutoSolve()
+        {
+            yield return new WaitForSeconds(4f);
+            Debug.Log("DSDEMO board_ready");
+            yield return new WaitForSeconds(3f);
+            while (State == LevelState.Building && Tray.AutoPlaceOne(Level))
+            {
+                UpdateBuildUi();
+                yield return new WaitForSeconds(0.9f);
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dsautofail") >= 0) Tray.DevBreakOne(Level);
+            Debug.Log("DSDEMO placed");
+            yield return new WaitForSeconds(4f);
+            Debug.Log("DSDEMO ignite");
+            Ignite();
+            while (State == LevelState.Cascading) yield return null;
+            yield return new WaitForSeconds(1.5f);
+            Debug.Log("DSDEMO done state=" + State);
         }
 
         public void Ignite()

@@ -881,8 +881,47 @@ namespace DominoSpark.Visuals
         /// <summary>Rounded tray frame under the whole board.</summary>
         public GameObject BuildFrame(Transform root, float width, float depth)
         {
+            if (KitLibrary.Active(this)) return BuildKitFrame(root, width, depth);
             var mesh = MeshKit.BeveledBox(new Vector3(width + 0.5f, 0.3f, depth + 0.5f), 0.2f, 3, new Vector3(0, -0.15f - DominoGeometry.TileHeight, 0), -1, "Frame");
             return Part("BoardFrame", mesh, FrameMat, root, Vector3.zero, Quaternion.identity, Vector3.one, true);
+        }
+
+        /// <summary>Juicy kit border: one edge piece per cell along each side, rounded corners.
+        /// Pivots sit on the grid boundary at the kit tile base (0.30 below the tile top).</summary>
+        private GameObject BuildKitFrame(Transform root, float width, float depth)
+        {
+            var frame = new GameObject("KitFrame");
+            frame.transform.SetParent(root, false);
+            float y = -KitLibrary.TileH, hx = width * 0.5f, hz = depth * 0.5f;
+            int cols = Mathf.RoundToInt(width), rows = Mathf.RoundToInt(depth);
+            float bs = LookSettings.BorderScale;
+            for (int c = 0; c < cols; c++)
+            {
+                float x = c - hx + 0.5f;
+                KitLibrary.Spawn("Border_Edge", frame.transform, new Vector3(x, y, -hz), 0f);
+                KitLibrary.Spawn("Border_Edge", frame.transform, new Vector3(x, y, hz), 180f);
+            }
+            for (int r = 0; r < rows; r++)
+            {
+                float z = r - hz + 0.5f;
+                KitLibrary.Spawn("Border_Edge", frame.transform, new Vector3(-hx, y, z), 90f);
+                KitLibrary.Spawn("Border_Edge", frame.transform, new Vector3(hx, y, z), 270f);
+            }
+            KitLibrary.Spawn("Border_Corner", frame.transform, new Vector3(-hx, y, -hz), 0f);
+            KitLibrary.Spawn("Border_Corner", frame.transform, new Vector3(hx, y, -hz), 270f);
+            KitLibrary.Spawn("Border_Corner", frame.transform, new Vector3(hx, y, hz), 180f);
+            KitLibrary.Spawn("Border_Corner", frame.transform, new Vector3(-hx, y, hz), 90f);
+            if (bs < 0.999f)
+            {
+                // Slimmer border: squash each piece across its thickness (model z), corners in both directions.
+                foreach (Transform t in frame.transform)
+                {
+                    var s = t.localScale;
+                    bool corner = t.name.Contains("Corner");
+                    t.localScale = new Vector3(corner ? s.x * bs : s.x, s.y, s.z * bs);
+                }
+            }
+            return frame;
         }
 
         public Color SparkColor => Theme != null ? Theme.C(Theme.palette.spark) : Set.Spark;
@@ -932,7 +971,23 @@ namespace DominoSpark.Visuals
                 int x = board.X(c), y = board.Y(c);
                 if (t.Kind == TileKind.Void)
                 {
-                    Part("Abyss", QuadMesh, AbyssMat, root, pos + Vector3.up * (0.01f - DominoGeometry.TileHeight), Quaternion.identity, Vector3.one * 0.98f, false);
+                    float abyssY = KitLibrary.Active(this) ? -KitLibrary.TileH - 0.44f : 0.01f - DominoGeometry.TileHeight;
+                    Part("Abyss", QuadMesh, AbyssMat, root, pos + Vector3.up * abyssY, Quaternion.identity, Vector3.one * 0.98f, false);
+                    continue;
+                }
+                if (KitLibrary.Active(this))
+                {
+                    // Slots are gaps in the board: a placed tray piece brings its own bridge deck.
+                    if (t.Kind == TileKind.Slot)
+                    {
+                        Part("Abyss", QuadMesh, AbyssMat, root, pos + Vector3.up * (-KitLibrary.TileH - 0.4f), Quaternion.identity, Vector3.one * 0.98f, false);
+                        var km = Part("SlotGlow", SlotFrameMesh, SlotGlowMat, root, pos + Vector3.up * 0.003f, Quaternion.identity, Vector3.one, false);
+                        slotMarkers?.Add(km.transform);
+                        continue;
+                    }
+                    var basePos = pos + Vector3.up * -KitLibrary.TileH;
+                    KitLibrary.Spawn("Board_Floor", root, basePos, 0f, 1f, false);
+                    KitLibrary.Spawn(((x + y) & 1) == 0 ? "Tile_Blue" : "Tile_Green", root, basePos, 0f, 1f, false);
                     continue;
                 }
                 var mat = t.Kind == TileKind.Slot ? SlotFloorMat : MaterialForFloor(x, y);
@@ -945,7 +1000,7 @@ namespace DominoSpark.Visuals
                     slotMarkers?.Add(marker.transform);
                 }
             }
-            if (Theme != null && Theme.style.tileBevel == "sharp") BuildGridLines(board, root, cellToWorld);
+            if (Theme != null && Theme.style.tileBevel == "sharp" && !KitLibrary.Active(this)) BuildGridLines(board, root, cellToWorld);
         }
 
         // Tile bevel preset: soft = plump candy pillows with visible gaps, sharp = crisp

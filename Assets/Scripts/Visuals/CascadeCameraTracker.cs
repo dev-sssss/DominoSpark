@@ -193,7 +193,7 @@ namespace DominoSpark.Visuals
                     Fit(scratch, Margin, 0f, out var boardC, out float boardS);
                     var q = Quaternion.Inverse(Rotation) * focusPoint;
                     s = CurrentMode == Mode.Celebrate ? boardS * 0.82f : Mathf.Min(boardS, Mathf.Max(focusSize, MinFollowSize));
-                    c = Vector2.Lerp(boardC, new Vector2(q.x, q.y), CurrentMode == Mode.Celebrate ? 0.45f : 0.6f);
+                    c = Vector2.Lerp(boardC, new Vector2(q.x, q.y), CurrentMode == Mode.Celebrate ? 0.45f : 0.92f);
                     return;
                 }
                 default:
@@ -207,7 +207,8 @@ namespace DominoSpark.Visuals
 
         private void LateUpdate()
         {
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            // Allow larger steps so slow devices (and the emulator) still finish camera moves on time.
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             Target(out var tc, out float ts);
             if (!snapped)
             {

@@ -97,7 +97,10 @@ namespace DominoSpark.Gameplay
 
             float halfW = Board.Width * CellSize * 0.5f, halfH = Board.Height * CellSize * 0.5f;
             // Include the rounded frame so it never touches the screen edge.
-            var b = new Bounds(new Vector3(0f, 0.2f, 0f), new Vector3(halfW * 2f + 0.9f, 0.9f, halfH * 2f + 0.6f));
+            // The Juicy kit border is wider (0.52 per side) than the procedural frame.
+            float frameX = KitLibrary.Active(Builder) ? 1.5f : 0.9f, frameZ = KitLibrary.Active(Builder) ? 1.3f : 0.6f;
+            if (KitLibrary.Active(Builder) && LookSettings.Compact) { frameX = 0.95f; frameZ = 0.85f; }
+            var b = new Bounds(new Vector3(0f, 0.2f, 0f), new Vector3(halfW * 2f + frameX, 0.9f, halfH * 2f + frameZ));
             WorldBounds = b;
         }
 

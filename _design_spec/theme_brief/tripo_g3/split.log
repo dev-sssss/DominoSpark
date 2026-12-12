@@ -1,0 +1,58 @@
+Reloading external rigs...
+Reloading external metarigs...
+08:16:08 | INFO: Data are loaded, start creating Blender stuff
+08:16:08 | INFO: Blender create Mesh node meshes[0]
+08:16:23 | INFO: glTF import finished in 14.64s
+imported 1 meshes 4998010 faces 15.2 s
+decimated 4998010 -> 399999 176.2 s
+loose parts 493
+row size (1.0, 0.275, 0.163) axis 0
+PIECE Splitter parts 130 faces 113552 dims (0.161, 0.189, 0.075)
+PIECE TriFork parts 104 faces 106189 dims (0.172, 0.194, 0.072)
+PIECE Bomb parts 22 faces 34993 dims (0.109, 0.115, 0.159)
+PIECE Spring parts 30 faces 48183 dims (0.102, 0.115, 0.14)
+PIECE Overpass parts 124 faces 96225 dims (0.179, 0.213, 0.109)
+INFO Draco is available, use library at /Applications/Blender.app/Contents/Resources/5.2/scripts/addons_core/io_scene_gltf2/libbf_intern_draco_bridge.dylib
+INFO MeshOptimizer is available, use library at /Applications/Blender.app/Contents/Resources/5.2/scripts/addons_core/io_scene_gltf2/libbf_intern_meshopt_bridge.dylib
+08:19:06 | INFO: Starting glTF 2.0 export
+08:19:06 | INFO: Extracting primitive: meshes[0]
+08:19:07 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+08:19:07 | INFO: Primitives created: 1
+08:19:07 | INFO: Finished glTF 2.0 export in 1.0332529544830322 s
+
+08:19:07 | INFO: Starting glTF 2.0 export
+08:19:07 | INFO: Extracting primitive: meshes[0].166
+08:19:07 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+08:19:07 | INFO: Primitives created: 1
+08:19:07 | INFO: Finished glTF 2.0 export in 0.14930295944213867 s
+
+08:19:07 | INFO: Starting glTF 2.0 export
+08:19:07 | INFO: Extracting primitive: meshes[0].299
+08:19:07 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+08:19:07 | INFO: Primitives created: 1
+08:19:07 | INFO: Finished glTF 2.0 export in 0.08729290962219238 s
+
+08:19:07 | INFO: Starting glTF 2.0 export
+08:19:07 | INFO: Extracting primitive: meshes[0].321
+08:19:07 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+08:19:07 | INFO: Primitives created: 1
+08:19:07 | INFO: Finished glTF 2.0 export in 0.12231135368347168 s
+
+08:19:07 | INFO: Starting glTF 2.0 export
+08:19:08 | INFO: Extracting primitive: meshes[0].353
+08:19:08 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+08:19:08 | INFO: Primitives created: 1
+08:19:08 | INFO: Finished glTF 2.0 export in 0.2061309814453125 s
+/Users/mac/development/DominoSpark/_design_spec/theme_brief/tripo_split.py:88: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
+03:03.831  render           | Saved: '/Users/mac/development/DominoSpark/_design_spec/theme_brief/tripo_g3/Splitter.png'
+03:06.022  render           | Saved: '/Users/mac/development/DominoSpark/_design_spec/theme_brief/tripo_g3/TriFork.png'
+03:08.220  render           | Saved: '/Users/mac/development/DominoSpark/_design_spec/theme_brief/tripo_g3/Bomb.png'
+03:11.116  render           | Saved: '/Users/mac/development/DominoSpark/_design_spec/theme_brief/tripo_g3/Spring.png'
+03:13.377  render           | Saved: '/Users/mac/development/DominoSpark/_design_spec/theme_brief/tripo_g3/Overpass.png'
+
+DONE 192.1 s
+Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:31:22)
+
+Blender quit
+DONE_ALL

@@ -1,0 +1,39 @@
+{
+  "units": "1 = one tile; origin = tile centre; dominoes stand on the tile top (height 0.30)",
+  "axes": "Blender axes: +Y is north. Check the Unity mapping (handedness) on first import.",
+  "straight_south_to_north": [
+    {
+      "x": 0.0,
+      "y": -0.31,
+      "yaw_deg": 0.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "yaw_deg": 0.0
+    },
+    {
+      "x": 0.0,
+      "y": 0.31,
+      "yaw_deg": 0.0
+    }
+  ],
+  "curve_south_edge_to_east_edge": [
+    {
+      "x": 0.017,
+      "y": -0.3706,
+      "yaw_deg": 165.0
+    },
+    {
+      "x": 0.1464,
+      "y": -0.1464,
+      "yaw_deg": 135.0
+    },
+    {
+      "x": 0.3706,
+      "y": -0.017,
+      "yaw_deg": 105.0
+    }
+  ],
+  "rotate_for_other_directions": "Rotate the whole table by 90, 180 or 270 degrees around the tile centre."
+}

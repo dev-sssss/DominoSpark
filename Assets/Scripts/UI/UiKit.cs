@@ -121,12 +121,18 @@ namespace DominoSpark.UI
         private static Font font;
         private static Sprite rounded, circle, star, glow, gear;
 
+        /// <summary>True when the chunky display font (Resources/Fonts/LilitaOne-Regular) is installed.</summary>
+        public static bool DisplayFont { get; private set; }
+
         public static Font Font
         {
             get
             {
                 if (font == null)
                 {
+                    font = Resources.Load<Font>("Fonts/LilitaOne-Regular");
+                    DisplayFont = font != null;
+                    if (font != null) return font;
 #if UNITY_2022_2_OR_NEWER
                     font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 #else
@@ -361,14 +367,67 @@ namespace DominoSpark.UI
             t.fontSize = size;
             t.color = color;
             t.alignment = align;
-            t.fontStyle = style;
+            // The display font is already heavy; faux bold on top of it smears the letters.
+            t.fontStyle = DisplayFont ? FontStyle.Normal : style;
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = Mathf.Max(10, size / 2);
             t.resizeTextMaxSize = size;
+            PopText(t);
             return t;
+        }
+
+        /// <summary>
+        /// Toy-style lettering: light text gets a dark rim and a drop shadow so it stands off
+        /// the button; dark text gets a soft light emboss underneath.
+        /// </summary>
+        public static void PopText(Text t)
+        {
+            if (t == null || t.GetComponent<Outline>() != null) return;
+            var c = t.color;
+            float lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+            float k = Mathf.Clamp01(t.fontSize / 60f);
+            if (lum > 0.6f)
+            {
+                var rim = t.gameObject.AddComponent<Outline>();
+                rim.effectColor = new Color(0.12f, 0.08f, 0.2f, 0.55f);
+                rim.effectDistance = new Vector2(1.5f + k, -1.5f - k);
+                var drop = t.gameObject.AddComponent<Shadow>();
+                drop.effectColor = new Color(0.1f, 0.06f, 0.16f, 0.45f);
+                drop.effectDistance = new Vector2(0f, -3f - 3f * k);
+            }
+            else
+            {
+                var emboss = t.gameObject.AddComponent<Shadow>();
+                emboss.effectColor = new Color(1f, 1f, 1f, 0.55f);
+                emboss.effectDistance = new Vector2(0f, -2f - k);
+            }
+        }
+
+        /// <summary>
+        /// Gives a rounded panel or button a chunky 3D look: a darker slab underneath (which
+        /// follows the face colour), a soft drop shadow and a glossy band across the top.
+        /// </summary>
+        public static PopDepth Pop(Graphic g, float depth = 12f, bool gloss = true)
+        {
+            if (g == null) return null;
+            var pd = g.GetComponent<PopDepth>();
+            if (pd == null) pd = g.gameObject.AddComponent<PopDepth>();
+            pd.Depth = depth;
+            if (gloss && g.transform.Find("Gloss") == null)
+            {
+                var shine = Image("Gloss", g.transform, Rounded, new Color(1f, 1f, 1f, 0.24f));
+                shine.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+                shine.rectTransform.anchorMax = new Vector2(1f, 1f);
+                shine.rectTransform.pivot = new Vector2(0.5f, 1f);
+                shine.rectTransform.offsetMin = new Vector2(10f, 0f);
+                shine.rectTransform.offsetMax = new Vector2(-10f, -6f);
+                shine.transform.SetAsFirstSibling();
+                shine.gameObject.AddComponent<UiThemeRole>().Role = -2;   // never recoloured by theme remaps
+            }
+            return pd;
         }
 
         public sealed class ButtonRefs
@@ -392,6 +451,7 @@ namespace DominoSpark.UI
             btn.targetGraphic = img;
             if (onClick != null) btn.onClick.AddListener(onClick);
             img.gameObject.AddComponent<ButtonPress>();
+            Pop(img, 12f);
             Text lbl = null;
             if (!string.IsNullOrEmpty(label))
             {
@@ -414,21 +474,112 @@ namespace DominoSpark.UI
         public float Pulse = 1f;
         private float target = 1f, current = 1f;
 
+        private PopDepth pop;
+        private float sink, sinkTarget, applied;
+
         public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e)
         {
             var b = GetComponent<Button>();
             if (b != null && !b.interactable) return;
-            target = 0.92f;
+            target = 0.97f;
+            sinkTarget = 1f;
             var a = Audio.ProceduralDominoAudio.Instance;
             if (a != null) a.Click();
         }
 
-        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) => target = 1f;
+        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { target = 1f; sinkTarget = 0f; }
+
+        private void OnDisable()
+        {
+            sinkTarget = sink = 0f;
+            ApplySink();
+        }
 
         private void Update()
         {
-            current = Mathf.Lerp(current, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 30f));
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 30f);
+            current = Mathf.Lerp(current, target, k);
+            sink = Mathf.Lerp(sink, sinkTarget, k);
             transform.localScale = Vector3.one * (current * Pulse);
+            ApplySink();
+        }
+
+        // The face (and everything on it) drops onto its slab while pressed.
+        private void ApplySink()
+        {
+            if (pop == null) pop = GetComponent<PopDepth>();
+            if (pop == null) return;
+            pop.Press = sink;
+            float offset = -pop.Depth * 0.7f * sink;
+            float delta = offset - applied;
+            if (Mathf.Abs(delta) < 0.01f) return;
+            applied = offset;
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                var c = transform.GetChild(i);
+                var lp = c.localPosition;
+                c.localPosition = new Vector3(lp.x, lp.y + delta, lp.z);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Mesh effect for the chunky toy look: draws a soft drop shadow and a darker slab
+    /// (the same shape, shifted down) under the face. The slab colour is derived from the
+    /// face's own vertex colour, so recolouring the button recolours its slab too.
+    /// Press (0..1) sinks the face onto the slab.
+    /// </summary>
+    [RequireComponent(typeof(Graphic))]
+    public sealed class PopDepth : BaseMeshEffect
+    {
+        [SerializeField] private float depth = 12f;
+        [SerializeField] private float press;
+        public float Darken = 0.68f;
+
+        public float Depth { get => depth; set { depth = value; Dirty(); } }
+        public float Press { get => press; set { if (Mathf.Abs(press - value) > 0.001f) { press = value; Dirty(); } } }
+
+        private void Dirty() { if (graphic != null) graphic.SetVerticesDirty(); }
+
+        private static readonly List<UIVertex> verts = new List<UIVertex>();
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || depth <= 0f) return;
+            verts.Clear();
+            vh.GetUIVertexStream(verts);
+            int n = verts.Count;
+            if (n == 0) return;
+            var output = new List<UIVertex>(n * 3);
+            float faceDrop = depth * 0.7f * press;
+            // 1) soft drop shadow
+            for (int i = 0; i < n; i++)
+            {
+                var v = verts[i];
+                v.position.y -= depth + 5f;
+                v.position.x += 0f;
+                var c = (Color)v.color;
+                v.color = new Color(0.08f, 0.05f, 0.12f, c.a * 0.22f);
+                output.Add(v);
+            }
+            // 2) slab
+            for (int i = 0; i < n; i++)
+            {
+                var v = verts[i];
+                v.position.y -= depth;
+                var c = (Color)v.color;
+                v.color = new Color(c.r * Darken, c.g * Darken, c.b * Darken * 0.96f + 0.02f, c.a);
+                output.Add(v);
+            }
+            // 3) face
+            for (int i = 0; i < n; i++)
+            {
+                var v = verts[i];
+                v.position.y -= faceDrop;
+                output.Add(v);
+            }
+            vh.Clear();
+            vh.AddUIVertexTriangleStream(output);
         }
     }
 
@@ -460,6 +611,17 @@ namespace DominoSpark.UI
     public sealed class FitScale : MonoBehaviour
     {
         public float Margin = 60f;
+        private float bornAt = -1f;
+
+        // Cards pop in with a little overshoot each time they are shown.
+        private void OnEnable() => bornAt = Time.unscaledTime;
+
+        private static float EaseOutBack(float t)
+        {
+            t = Mathf.Clamp01(t);
+            const float c1 = 1.70158f, c3 = c1 + 1f;
+            return 1f + c3 * Mathf.Pow(t - 1f, 3f) + c1 * Mathf.Pow(t - 1f, 2f);
+        }
 
         private void LateUpdate()
         {
@@ -470,7 +632,8 @@ namespace DominoSpark.UI
             var size = rt.sizeDelta;
             if (size.x <= 0f || size.y <= 0f) return;
             float s = Mathf.Min(1f, (ps.y - Margin) / size.y, (ps.x - Margin * 0.5f) / size.x);
-            rt.localScale = Vector3.one * Mathf.Max(0.3f, s);
+            float intro = bornAt < 0f ? 1f : Mathf.LerpUnclamped(0.6f, 1f, EaseOutBack((Time.unscaledTime - bornAt) / 0.32f));
+            rt.localScale = Vector3.one * (Mathf.Max(0.3f, s) * intro);
         }
     }
 }

@@ -46,3 +46,6 @@ unity_android_build.log
 _design_spec/automation/logs/
 _design_spec/automation/.spent_usd*
 .DS_Store
+
+# Tripo test exports (large, regenerable)
+_design_spec/theme_brief/tripo_g3/*.glb

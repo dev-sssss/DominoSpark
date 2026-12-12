@@ -201,6 +201,13 @@ namespace DominoSpark.Meta
     public static class ThemeLibrary
     {
         public const string DefaultId = "juicy_toybox";
+
+        /// <summary>
+        /// Juicy Toybox only (Dec 2026): the other built-in themes and downloaded themes are not
+        /// offered until their kit models are ready. Saved progress that points at another theme
+        /// falls back to Juicy Toybox. Set to false to bring every theme back.
+        /// </summary>
+        public const bool JuicyOnly = true;
         public const string ResourceFolder = "Themes";
 
         private static readonly List<ThemeDefinition> themes = new List<ThemeDefinition>();
@@ -221,6 +228,7 @@ namespace DominoSpark.Meta
             loaded = true;
             foreach (var asset in Resources.LoadAll<TextAsset>(ResourceFolder))
             {
+                if (JuicyOnly && asset.name != DefaultId) continue;
                 try { Register(asset.text); }
                 catch (Exception e) { Debug.LogWarning($"Domino Spark: skipping theme '{asset.name}': {e.Message}"); }
             }
@@ -244,6 +252,7 @@ namespace DominoSpark.Meta
         public static bool RegisterRemote(ThemeDefinition t)
         {
             EnsureLoaded();
+            if (JuicyOnly) return false;
             if (t == null || builtIn.Contains(t.id)) return false;
             t.IsRemote = true;
             int i = themes.FindIndex(x => x.id == t.id);

@@ -116,6 +116,7 @@ namespace DominoSpark.Gameplay
                 case TileKind.Pulse: BuildPulse(tile.Mask); break;
                 case TileKind.Turntable: BuildTurntable(tile.Mask); break;
             }
+            if (KitLibrary.Active(kit)) ApplyKit(tile);
             // Trigger: used only for touch picking, so cosmetic debris passes through.
             var col = gameObject.AddComponent<BoxCollider>();
             col.isTrigger = true;
@@ -127,6 +128,74 @@ namespace DominoSpark.Gameplay
             ResetState();
         }
 
+        // ------------------------------------------------------------------
+        // Juicy kit models (KitLibrary). The procedural parts stay in place, hidden,
+        // so every animation reference keeps working; dominoes stay visible.
+        // ------------------------------------------------------------------
+        private static float YawOf(int side) => side * 90f;
+
+        private void HideProceduralOrnaments()
+        {
+            foreach (var r in Content.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string n = r.gameObject.name;
+                if (n == "Domino" || n == "Projectile" || n.StartsWith("Kit_")) continue;
+                r.enabled = false;
+            }
+        }
+
+        private void ApplyKit(Tile tile)
+        {
+            int m = tile.Mask;
+            int axis = Dirs.Has(m, 0) ? 0 : 1;
+            string model = null;
+            float yaw = 0f, scale = 1f;
+            Vector3 at = Vector3.zero;
+            switch (tile.Kind)
+            {
+                case TileKind.Domino:
+                {
+                    int n = Dirs.PopCount(m);
+                    HideProceduralOrnaments();
+                    if (n == 3)
+                    {
+                        model = "Join_Splitter2";
+                        int missing = 0;
+                        for (int d = 0; d < 4; d++) if (!Dirs.Has(m, d)) missing = d;
+                        yaw = YawOf(Dirs.Opp[missing]) + 180f; // Y stem on the side opposite the missing arm
+                    }
+                    else if (n == 4) model = "Join_TriFork";
+                    break;
+                }
+                case TileKind.Starter:
+                {
+                    HideProceduralOrnaments();
+                    int d = Math.Max(0, Dirs.SingleDir(m));
+                    model = "Piece_Start";
+                    at = -SideVec(d) * 0.28f + SideVec((d + 1) % 4) * 0.27f;
+                    scale = 0.55f;
+                    break;
+                }
+                case TileKind.Crystal: HideProceduralOrnaments(); model = "Piece_Goal"; break;
+                case TileKind.Firecracker: HideProceduralOrnaments(); model = "Join_Bomb"; break;
+                case TileKind.Spring: HideProceduralOrnaments(); model = "Join_Spring"; yaw = YawOf(Math.Max(0, Dirs.SingleDir(m))); break;
+                case TileKind.Overpass: HideProceduralOrnaments(); model = "Join_Overpass"; break;
+                case TileKind.Capacitor: HideProceduralOrnaments(); model = "Join_Capacitor"; break;
+                case TileKind.Portal: HideProceduralOrnaments(); model = "Join_Portal"; break;
+                case TileKind.Overdrive: HideProceduralOrnaments(); model = "Join_Overdrive"; yaw = YawOf(axis); break;
+                case TileKind.Pulse: HideProceduralOrnaments(); model = "Join_Pulse"; yaw = YawOf(axis); break;
+                case TileKind.Turntable: HideProceduralOrnaments(); model = "Join_Turntable"; yaw = YawOf(axis); break;
+            }
+            if (model != null) KitLibrary.Spawn(model, Content, at, yaw, scale);
+        }
+
+        /// <summary>Tray pieces are bridge pieces: with the kit they ride on a bridge deck that fills the slot gap.</summary>
+        public void AddBridgeDeck()
+        {
+            if (!KitLibrary.Active(kit)) return;
+            KitLibrary.Spawn("Bridge_Blue", transform, new Vector3(0f, -KitLibrary.TileH, 0f), 0f);
+        }
+
         private static Vector3 SideVec(int side) => new Vector3(Dirs.DX[side], 0f, Dirs.DY[side]);
 
         private Piece AddDomino(Vector3 basePos, Vector3 axis, Material mat, Mesh mesh, int spoke, float radius)
@@ -135,14 +204,21 @@ namespace DominoSpark.Gameplay
             axis.Normalize();
             var rot = Quaternion.LookRotation(axis, Vector3.up);
             var go = kit.Part("Domino", mesh, mat, Content, basePos, rot, Vector3.one);
+            bool kitDomino = KitLibrary.Active(kit) && mesh != kit.CrownDominoMesh && KitLibrary.MeshOf("Domino") != null;
+            if (kitDomino)
+            {
+                go.GetComponent<MeshFilter>().sharedMesh = KitLibrary.MeshOf("Domino");
+                go.GetComponent<MeshRenderer>().sharedMaterials = KitLibrary.MaterialsOf("Domino");
+                go.transform.localScale = Vector3.one * KitLibrary.ScaleFix;
+            }
             var p = new Piece
             {
                 T = go.transform,
                 Base = basePos,
                 Standing = rot,
                 Axis = axis,
-                HalfThick = DominoGeometry.DominoThickness * 0.5f,
-                HalfWidth = DominoGeometry.DominoWidth * 0.5f,
+                HalfThick = kitDomino ? 0.06f : DominoGeometry.DominoThickness * 0.5f,
+                HalfWidth = kitDomino ? 0.22f : DominoGeometry.DominoWidth * 0.5f,
                 Spoke = spoke,
                 Radius = radius,
             };
@@ -175,7 +251,9 @@ namespace DominoSpark.Gameplay
                 float startAng = Mathf.Atan2(va.z - corner.z, va.x - corner.x);
                 float endAng = Mathf.Atan2(vb.z - corner.z, vb.x - corner.x);
                 float delta = Mathf.DeltaAngle(startAng * Mathf.Rad2Deg, endAng * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-                float[] ts = { 0.2f, 0.5f, 0.8f };
+                // Two per tile (compact look) sit a quarter of the way in from each end, so the
+                // spacing matches across tile edges; three per tile keep the original layout.
+                float[] ts = LookSettings.DominoesPerTile == 2 ? new[] { 0.25f, 0.75f } : new[] { 0.2f, 0.5f, 0.8f };
                 foreach (float t in ts)
                 {
                     float ang = startAng + delta * t;
@@ -192,6 +270,13 @@ namespace DominoSpark.Gameplay
             {
                 int a = Dirs.Has(mask, 0) ? 0 : 1;
                 int b = Dirs.Opp[a];
+                if (LookSettings.DominoesPerTile == 2)
+                {
+                    // Half a tile apart, and half a tile to the next tile's first domino.
+                    AddDomino(SideVec(a) * 0.25f, SideVec(a), mat, RandomDominoMesh(), a, 0.25f);
+                    AddDomino(SideVec(b) * 0.25f, SideVec(b), mat, RandomDominoMesh(), b, 0.25f);
+                    return;
+                }
                 AddDomino(SideVec(a) * r, SideVec(a), mat, RandomDominoMesh(), a, r);
                 AddDomino(Vector3.zero, SideVec(a), mat, RandomDominoMesh(), -1, 0f);
                 AddDomino(SideVec(b) * r, SideVec(b), mat, RandomDominoMesh(), b, r);

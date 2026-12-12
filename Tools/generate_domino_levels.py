@@ -1692,8 +1692,8 @@ def verify_level(lvl, check_unique=True):
     problems = []
     b = level_board(lvl)
     tray = level_tray(lvl)
-    if not 2 <= len(b.slots) <= 5:
-        problems.append("slot count %d outside 2..5" % len(b.slots))
+    if not 1 <= len(b.slots) <= 8:
+        problems.append("slot count %d outside 1..8" % len(b.slots))
     used = [s["tray"] for s in lvl["solution"]]
     if len(set(used)) != len(used):
         problems.append("tray piece used twice")
@@ -1715,7 +1715,7 @@ def verify_level(lvl, check_unique=True):
         if g["switchTick"] + SWITCH_LATENCY > g["gateTick"]:
             problems.append("gate %d opens after the wave arrives" % g["c"])
     if check_unique:
-        sol = solve(b, tray)
+        sol = solve(b, tray, node_cap=2000000)
         if sol["aborted"]:
             problems.append("solver aborted")
         elif len(sol["solutions"]) != 1:
